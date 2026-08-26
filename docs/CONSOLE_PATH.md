@@ -83,7 +83,12 @@ For a **solo developer building an open world game**, the realistic picture:
   not "first game ships on PS5", it's "ship on PC first, build an audience,
   then apply with a proven title". Steam and itch.io have no gatekeeper.
 - **Unreal's royalty**: 5% of gross revenue on a product, beyond the first $1M
-  USD lifetime. Not a concern until you're succeeding, but plan for it.
+  USD lifetime. The engine itself costs nothing, and the per-seat subscription
+  Epic introduced around 5.4 applies to non-game industries only — games stayed
+  on the free + royalty model. Epic **waives the royalty entirely for revenue
+  earned through the Epic Games Store**, which is worth weighing at ship time.
+  Confirm how "gross revenue" is computed against your storefront's cut before
+  you model any of this; Epic has revised these terms more than once.
 - **Ratings, dev kits, and possibly a business entity** all cost real money
   before you earn any.
 
