@@ -1,0 +1,32 @@
+# Unreal generated directories
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+Script/
+.vs/
+.idea/
+.vscode/
+
+# Generated project files
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.xcodeproj/
+*.xcworkspace/
+Makefile
+CMakeLists.txt
+.ignore
+
+# Platform-specific build output (console SDK output must never be committed)
+Platforms/
+Saved/Cooked/
+Saved/StagedBuilds/
+
+# OS noise
+.DS_Store
+Thumbs.db
