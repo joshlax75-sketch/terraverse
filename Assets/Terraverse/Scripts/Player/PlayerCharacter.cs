@@ -36,6 +36,9 @@ namespace Terraverse.Player
         [SerializeField] private float staminaRegenDelay = 1f;
 
         [Header("Interaction")]
+        [Tooltip("Height above the player's feet the probe starts from -- roughly chest height.")]
+        [SerializeField] private float interactionHeight = 1.5f;
+        [Tooltip("Reach, measured from the player. Not from the camera.")]
         [SerializeField] private float interactionRange = 3.5f;
         [SerializeField] private float interactionRadius = 0.4f;
         [Tooltip("How often the interaction probe runs. Every frame is wasteful.")]
@@ -243,16 +246,29 @@ namespace Terraverse.Player
                 return;
             }
 
+            // Aim along the camera, but measure from the PLAYER.
+            //
+            // Casting from the camera reads as correct until you do the
+            // arithmetic. The camera orbits `distance` units back -- 4.5 by
+            // default -- so a 3.5-unit range is spent a metre SHORT of the
+            // player and never reaches the world in front of them. The probe
+            // could only ever find things between the camera and the player's
+            // back, which is nothing worth interacting with.
+            //
+            // Measuring from the player also makes the Inspector value mean
+            // what it says: how far away you can interact with something,
+            // independent of how the camera happens to be tuned.
+            Vector3 origin = transform.position + Vector3.up * interactionHeight;
+
             // A sphere cast rather than a ray: a ray makes small pickups
             // frustrating to target with a stick, where fine aim is expensive.
             //
-            // NonAlloc, and filtered, for one specific reason: the camera orbits
-            // BEHIND the player, so a cast forward from it travels through the
-            // player's own capsule on its way out. Plain SphereCast returns only
-            // the first hit -- the player -- which carries no IInteractable, so
+            // NonAlloc, and filtered, because the origin now sits inside the
+            // player's own capsule. Plain SphereCast returns only the first
+            // hit, which would be the player -- carrying no IInteractable, so
             // Focus would be null forever and Interact would never fire.
             int count = Physics.SphereCastNonAlloc(
-                cameraTransform.position,
+                origin,
                 interactionRadius,
                 cameraTransform.forward,
                 _interactionHits,
@@ -313,6 +329,26 @@ namespace Terraverse.Player
         // -------------------------------------------------------------------
         // Save support
         // -------------------------------------------------------------------
+
+#if UNITY_EDITOR
+        // Draws the interaction probe, so a reach problem is visible in the
+        // Scene view instead of being inferred from nothing happening.
+        private void OnDrawGizmosSelected()
+        {
+            Transform aim = cameraTransform != null ? cameraTransform : Camera.main != null ? Camera.main.transform : null;
+            if (aim == null)
+            {
+                return;
+            }
+
+            Vector3 origin = transform.position + Vector3.up * interactionHeight;
+            Vector3 end = origin + aim.forward * interactionRange;
+
+            Gizmos.color = new Color(1f, 0.85f, 0.4f, 0.9f);
+            Gizmos.DrawLine(origin, end);
+            Gizmos.DrawWireSphere(end, interactionRadius);
+        }
+#endif
 
         /// <summary>
         /// Moves the player without the CharacterController fighting it.

@@ -67,6 +67,10 @@ Claude's.** Don't claim a camera or control change is verified from a compile.
   `ThirdPersonCamera` both use `SphereCastNonAlloc` with preallocated buffers
   and an `IsChildOf` check. Keep that shape; results are unsorted, so pick the
   nearest valid hit yourself.
+- **The interaction probe measures from the player, not the camera.** Casting
+  from the camera looks reasonable and is wrong: the camera orbits `distance`
+  units back, so the range is spent before the cast reaches the world in front
+  of the player. Keep the origin on the player and the direction on the camera.
 - **The save loads asynchronously.** `GameBootstrap.Start` awaits it, so it has
   NOT finished during other components' `Start`. Anything restoring state from
   a save must also subscribe to `SaveSystem.LoadCompleted` — see
@@ -84,6 +88,11 @@ Claude's.** Don't claim a camera or control change is verified from a compile.
   the wrong one half-works — some actions resolve, others come back null and
   silently do nothing, and edits to our asset have no effect. `SceneBuilder`
   loads ours by explicit path and is immune; Inspector drag-and-drop is not.
+- **The Input Actions editor does not auto-save** (`autoSaveInputActionAssets`
+  is off by default). Edits need **Save Asset**, or the Auto-Save toggle. Since
+  `.inputactions` is text under version control, `git status` is the reliable
+  check for whether a binding change was actually written. Claude can also edit
+  the JSON directly, which sidesteps the editor entirely.
 - **Active Input Handling** (Player settings) must be *Input System Package
   (New)* or *Both*. If it is *Old*, everything compiles and no input arrives —
   check this before debugging input code.
