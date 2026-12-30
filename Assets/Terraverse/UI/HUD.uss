@@ -1,0 +1,104 @@
+/*
+  HUD styling.
+
+  Sizes are in pixels against the 1920x1080 reference resolution set on the
+  PanelSettings asset, so the whole HUD scales with the window rather than
+  shrinking on a 4K display.
+*/
+
+.hud {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+/* Shared fade. Toggling a class rather than display:none keeps the element
+   in the layout, so nothing jumps when it appears. */
+.saving,
+.prompt,
+.stamina {
+    transition-property: opacity;
+    transition-duration: 0.18s;
+    opacity: 1;
+}
+
+.is-hidden {
+    opacity: 0;
+}
+
+/* --- Saving indicator: top right, deliberately unobtrusive ------------- */
+
+.saving {
+    position: absolute;
+    top: 24px;
+    right: 32px;
+    flex-direction: row;
+    align-items: center;
+    padding-left: 14px;
+    padding-right: 14px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    background-color: rgba(0, 0, 0, 0.55);
+    border-radius: 4px;
+}
+
+.saving__label {
+    font-size: 15px;
+    color: rgb(225, 225, 225);
+    -unity-font-style: italic;
+}
+
+/* --- Bottom cluster ---------------------------------------------------- */
+
+.bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 56px;
+    align-items: center;
+}
+
+/* --- Interaction prompt ------------------------------------------------ */
+
+.prompt {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 18px;
+}
+
+/* The button glyph. Fixed size so swapping E for X does not shift the verb. */
+.prompt__button {
+    width: 30px;
+    height: 30px;
+    -unity-text-align: middle-center;
+    font-size: 15px;
+    color: rgb(20, 20, 20);
+    background-color: rgb(235, 235, 235);
+    border-radius: 5px;
+    margin-right: 10px;
+}
+
+.prompt__verb {
+    font-size: 19px;
+    color: rgb(245, 245, 245);
+    -unity-font-style: bold;
+}
+
+/* --- Stamina ----------------------------------------------------------- */
+
+.stamina {
+    width: 220px;
+    height: 5px;
+    background-color: rgba(0, 0, 0, 0.5);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.stamina__fill {
+    height: 100%;
+    width: 100%;
+    background-color: rgb(236, 221, 150);
+    border-radius: 3px;
+}

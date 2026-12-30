@@ -1,11 +1,13 @@
 using System.IO;
 using Terraverse.Core;
 using Terraverse.Player;
+using Terraverse.UI;
 using Terraverse.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
 
 namespace Terraverse.EditorTools
 {
@@ -36,6 +38,16 @@ namespace Terraverse.EditorTools
         private const string SceneFolder = "Assets/Scenes";
         private const string ScenePath = SceneFolder + "/Terraverse_Playground.unity";
 
+        private const string UxmlPath = "Assets/Terraverse/UI/HUD.uxml";
+        private const string PanelSettingsPath = "Assets/Terraverse/UI/TerraversePanelSettings.asset";
+
+        // Unity's own PanelSettingsCreator writes the runtime theme to exactly
+        // this path, with exactly this one line. Matching it means the Create >
+        // UI Toolkit > Panel Settings menu finds ours instead of making another.
+        private const string ThemeFolder = "Assets/UI Toolkit/UnityThemes";
+        private const string ThemePath = ThemeFolder + "/UnityDefaultRuntimeTheme.tss";
+        private const string ThemeContent = "@import url(\"unity-theme://default\");";
+
         [MenuItem("Terraverse/Build Playground Scene")]
         public static void BuildPlaygroundScene()
         {
@@ -56,6 +68,7 @@ namespace Terraverse.EditorTools
             CreateGround();
             CreatePointOfInterest();
             ConfigureCamera(inputAsset, player);
+            CreateHud(player);
 
             if (!Directory.Exists(SceneFolder))
             {
@@ -138,6 +151,74 @@ namespace Terraverse.EditorTools
             so.FindProperty("pointOfInterestId").stringValue = "poi_first_landmark";
             so.FindProperty("displayName").stringValue = "First Landmark";
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void CreateHud(Transform player)
+        {
+            var uxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(UxmlPath);
+            if (uxml == null)
+            {
+                Debug.LogWarning($"[Terraverse] No UXML at {UxmlPath}; skipping the HUD.");
+                return;
+            }
+
+            var go = new GameObject("HUD");
+            var document = go.AddComponent<UIDocument>();
+            document.visualTreeAsset = uxml;
+            document.panelSettings = GetOrCreatePanelSettings();
+
+            var hud = go.AddComponent<HeadsUpDisplay>();
+
+            var so = new SerializedObject(hud);
+            so.FindProperty("player").objectReferenceValue =
+                player != null ? player.GetComponent<PlayerCharacter>() : null;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// Reuses the project's PanelSettings if there is one, otherwise makes
+        /// it -- along with the runtime theme it needs.
+        /// </summary>
+        /// <remarks>
+        /// A PanelSettings without a theme renders text with no font. The theme
+        /// is an ordinary text file, so it can be written here rather than
+        /// created by hand through Create > UI Toolkit > Panel Settings.
+        /// </remarks>
+        private static PanelSettings GetOrCreatePanelSettings()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            var settings = ScriptableObject.CreateInstance<PanelSettings>();
+            settings.themeStyleSheet = GetOrCreateRuntimeTheme();
+
+            // Scale with the window instead of staying a fixed pixel size, so
+            // the HUD does not shrink to nothing on a high-DPI display.
+            settings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            settings.referenceResolution = new Vector2Int(1920, 1080);
+
+            AssetDatabase.CreateAsset(settings, PanelSettingsPath);
+            AssetDatabase.SaveAssets();
+
+            return settings;
+        }
+
+        private static ThemeStyleSheet GetOrCreateRuntimeTheme()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(ThemePath);
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            Directory.CreateDirectory(ThemeFolder);
+            File.WriteAllText(ThemePath, ThemeContent);
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+            return AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(ThemePath);
         }
 
         private static void ConfigureCamera(InputActionAsset inputAsset, Transform player)

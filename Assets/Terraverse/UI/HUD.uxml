@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="HUD.uss" />
+
+    <!--
+      Three readouts, each driven by an event that already existed on the
+      gameplay side: StaminaChanged, FocusChanged, SaveActivityChanged.
+      The HUD subscribes; it never polls and never reaches into the player.
+
+      Everything starts hidden. The controller removes "is-hidden" when there
+      is something worth showing, so an idle screen stays clean.
+    -->
+    <ui:VisualElement name="hud" class="hud">
+
+        <ui:VisualElement name="saving" class="saving is-hidden">
+            <ui:Label name="saving-label" text="Saving" class="saving__label" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="bottom" class="bottom">
+            <ui:VisualElement name="prompt" class="prompt is-hidden">
+                <ui:Label name="prompt-button" text="E" class="prompt__button" />
+                <ui:Label name="prompt-verb" text="Interact" class="prompt__verb" />
+            </ui:VisualElement>
+
+            <ui:VisualElement name="stamina-track" class="stamina is-hidden">
+                <ui:VisualElement name="stamina-fill" class="stamina__fill" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>

@@ -93,6 +93,33 @@ Claude's.** Don't claim a camera or control change is verified from a compile.
   else written to the save file must never change once a save exists.
 - Bump `SaveData.CurrentVersion` whenever the save shape changes incompatibly.
 
+## UI
+
+UI is **UI Toolkit (UXML + USS)**, not uGUI. The deciding reason is that layout
+and styling are text files — reviewable in a diff, and authorable without the
+editor, which uGUI's scene-object hierarchy is not.
+
+- `Assets/Terraverse/UI/HUD.uxml` / `.uss` — layout and styling
+- `Assets/Terraverse/Scripts/UI/HeadsUpDisplay.cs` — controller
+- `SceneBuilder` creates the `PanelSettings` and the runtime theme if absent
+
+Rules that matter:
+
+- **The HUD only listens.** Everything it shows arrives via an existing event
+  (`StaminaChanged`, `FocusChanged`, `SaveActivityChanged`). It never polls and
+  never reaches into gameplay. Gameplay must not know the HUD exists.
+- **Set `pickingMode = Ignore` on every HUD element.** A pickable overlay
+  swallows pointer events, and the camera reads raw mouse delta — look control
+  stops working, with no error.
+- **Seed from current state when subscribing.** Events only fire on change, so
+  a HUD enabled mid-game shows nothing until something happens.
+- A `PanelSettings` without a `themeStyleSheet` renders text with no font. The
+  theme is a one-line text file; `SceneBuilder.GetOrCreateRuntimeTheme` writes
+  it the same way Unity's own `PanelSettingsCreator` does.
+- Components reading `UIDocument.rootVisualElement` need a positive
+  `[DefaultExecutionOrder]`; `UIDocument` has none, so the root is not built
+  until its own `OnEnable` has run.
+
 ## Git
 
 - Unity-tuned `.gitignore` — `Library/` must never be committed.
