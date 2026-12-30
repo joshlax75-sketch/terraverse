@@ -98,6 +98,14 @@ Claude's.** Don't claim a camera or control change is verified from a compile.
   check this before debugging input code.
 - **Keep API Compatibility Level at .NET Standard 2.1.** `SaveSystem` uses
   `File.WriteAllTextAsync`, which needs it.
+- **A saved position outlives the ground it was written on.** Raising the world
+  (plane → terrain, or sculpting) leaves old saves underneath it; the controller
+  ejects the player or they fall through, silently. `PlayerCharacter.Teleport`
+  lifts a position to the surface rather than invalidating the save — the save
+  is still good, it is the world that moved. It only ever raises, never lowers.
+- **Ground probes must ignore triggers.** A point of interest's discovery sphere
+  is 15m across, and `Physics.queriesHitTriggers` defaults to true, so a plain
+  cast strands the player in mid-air above a landmark.
 - **Save IDs are permanent.** `PointOfInterest.pointOfInterestId` and anything
   else written to the save file must never change once a save exists.
 - Bump `SaveData.CurrentVersion` whenever the save shape changes incompatibly.
