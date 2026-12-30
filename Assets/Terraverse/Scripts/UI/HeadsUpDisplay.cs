@@ -24,6 +24,10 @@ namespace Terraverse.UI
     /// The button glyph follows the device rather than the platform, which is
     /// what <see cref="InputDeviceTracker"/> was built for -- pick up a pad
     /// mid-session and the prompt changes from E to X on the next frame.
+    ///
+    /// Timing here uses unscaled time throughout. A pause menu sets
+    /// Time.timeScale to zero, and an indicator that cannot finish hiding
+    /// while the game is paused would sit on screen until it resumed.
     /// </remarks>
     [RequireComponent(typeof(UIDocument))]
     // After UIDocument, which has no execution order of its own: rootVisualElement
@@ -36,6 +40,11 @@ namespace Terraverse.UI
         [Tooltip("Leave empty to find the player in the scene.")]
         [SerializeField] private PlayerCharacter player;
 
+        [Tooltip("Shortest time the saving indicator stays readable. A save this small " +
+                 "finishes inside one frame, and a one-frame flash reads as a glitch " +
+                 "rather than as information.")]
+        [SerializeField] private float savingIndicatorMinimumSeconds = 0.9f;
+
         private VisualElement _prompt;
         private Label _promptButton;
         private Label _promptVerb;
@@ -44,6 +53,10 @@ namespace Terraverse.UI
         private VisualElement _saving;
 
         private IInteractable _focus;
+
+        private bool _savingVisible;
+        private float _savingShownAt;
+        private float _savingHideAt = -1f;
 
         private void OnEnable()
         {
@@ -107,6 +120,9 @@ namespace Terraverse.UI
 
         private void OnDisable()
         {
+            _savingVisible = false;
+            _savingHideAt = -1f;
+
             if (player != null)
             {
                 player.StaminaChanged -= HandleStaminaChanged;
@@ -165,7 +181,39 @@ namespace Terraverse.UI
 
         private void HandleSaveActivityChanged(bool isSaving)
         {
-            SetHidden(_saving, !isSaving);
+            if (isSaving)
+            {
+                // A save already in flight when another is requested keeps the
+                // indicator up continuously rather than blinking between them.
+                _savingVisible = true;
+                _savingShownAt = Time.unscaledTime;
+                _savingHideAt = -1f;
+                SetHidden(_saving, false);
+                return;
+            }
+
+            if (!_savingVisible)
+            {
+                SetHidden(_saving, true);
+                return;
+            }
+
+            // Hold it long enough to be read. Measured from when it APPEARED,
+            // not from now, so a genuinely slow save hides the moment it
+            // finishes instead of having the minimum padded on top of it.
+            _savingHideAt = _savingShownAt + savingIndicatorMinimumSeconds;
+        }
+
+        private void Update()
+        {
+            if (!_savingVisible || _savingHideAt < 0f || Time.unscaledTime < _savingHideAt)
+            {
+                return;
+            }
+
+            _savingVisible = false;
+            _savingHideAt = -1f;
+            SetHidden(_saving, true);
         }
 
         private void HandleDeviceChanged(ActiveInputDevice device)
