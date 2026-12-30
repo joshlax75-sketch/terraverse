@@ -77,6 +77,13 @@ Claude's.** Don't claim a camera or control change is verified from a compile.
   these on separate paths deliberately. Don't unify them.
 - **`JsonUtility` has no `Dictionary` or `HashSet`.** Use `List`. Only public or
   `[SerializeField]` fields serialize.
+- **There are two `.inputactions` assets in the project.** Unity 6's template
+  generates `Assets/InputSystem_Actions.inputactions`; ours is
+  `Assets/Terraverse/Input/Terraverse.inputactions`. Always assign ours. The
+  template's also has a `Player` map with similarly-named actions, so assigning
+  the wrong one half-works — some actions resolve, others come back null and
+  silently do nothing, and edits to our asset have no effect. `SceneBuilder`
+  loads ours by explicit path and is immune; Inspector drag-and-drop is not.
 - **Active Input Handling** (Player settings) must be *Input System Package
   (New)* or *Both*. If it is *Old*, everything compiles and no input arrives —
   check this before debugging input code.

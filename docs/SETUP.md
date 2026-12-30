@@ -104,6 +104,15 @@ have to wire them into every scene by hand.
 3. Add **Player Character**.
 4. Drag `Assets/Terraverse/Input/Terraverse.inputactions` onto its **Input Actions** field.
 
+> **Two assets will appear in that picker.** Unity 6's template generates its
+> own `InputSystem_Actions` at the project root. Pick **Terraverse** — the one
+> under `Assets/Terraverse/Input/`.
+>
+> Getting this wrong doesn't throw an error. The template's asset also has a
+> `Player` map with similarly-named actions, so movement might work while
+> sprint quietly does nothing — and rebinding in our asset would change
+> nothing at all, because the game isn't reading it.
+
 > If you skip that last step, nothing moves — and the Console will tell you so
 > explicitly rather than leaving you guessing.
 
