@@ -101,6 +101,21 @@ Claude's.** Don't claim a camera or control change is verified from a compile.
 - **Save IDs are permanent.** `PointOfInterest.pointOfInterestId` and anything
   else written to the save file must never change once a save exists.
 - Bump `SaveData.CurrentVersion` whenever the save shape changes incompatibly.
+- **`TerrainData.heightmapResolution` must be set before `size`.** Setting the
+  resolution reallocates the heightmap and resets the size; the other order
+  silently loses it.
+- **A terrain's origin is its corner, not its centre.** `TerrainBuilder` offsets
+  by half the world size so that (0,0,0) is the middle of the map.
+- **Rebuilding the scene must not regenerate the terrain.** `SceneBuilder`
+  reuses the existing terrain asset and only generates when there is none;
+  **Terraverse > Rebuild Terrain Asset** is the explicit regenerate, and it
+  discards hand sculpting. Overwrite that asset in place rather than replacing
+  it — a new asset means a new GUID, which breaks the scene reference exactly
+  like a missing `.meta`.
+- **The terrain noise is deliberately not `Mathf.PerlinNoise`.** That is a native
+  binding with no guarantee of staying identical across editor versions, which
+  would make a "reproducible" generator produce a different world. `TerrainBuilder`
+  carries its own ~30-line value noise instead.
 
 ## UI
 

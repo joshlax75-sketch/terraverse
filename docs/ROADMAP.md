@@ -17,7 +17,7 @@ Scripts for input, save, settings, player, camera, landmarks. See
 - [ ] Character model + animations (Mixamo is free and retargets onto Unity rigs)
 - [x] HUD: stamina bar, interaction prompt, saving indicator
       (the events already exist — `StaminaChanged`, `FocusChanged`, `SaveActivityChanged`)
-- [ ] Pause menu: Resume / Settings / Quit, fully navigable by gamepad
+- [x] Pause menu: Resume / Settings / Quit, fully navigable by gamepad
 - [ ] 5–8 landmarks, each with a reason to be there
 - [ ] Footsteps and ambient audio — cheap, and enormous for how a place feels
 

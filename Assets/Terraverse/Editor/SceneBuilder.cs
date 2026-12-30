@@ -67,9 +67,14 @@ namespace Terraverse.EditorTools
                 NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
             CreateBootstrap();
+
+            // Terrain first: everything else is positioned onto its surface.
+            Terrain terrain = TerrainBuilder.CreateTerrainObject();
+
             Transform player = CreatePlayer(inputAsset);
-            CreateGround();
-            CreatePointOfInterest();
+            PlaceOnGround(terrain, player, 0f, 0f, 0.1f);
+
+            CreatePointOfInterest(terrain);
             ConfigureCamera(inputAsset, player);
             CreateHud(player);
             CreateEventSystem();
@@ -87,6 +92,11 @@ namespace Terraverse.EditorTools
                 $"[Terraverse] Built {ScenePath}. Press Play: WASD or left stick to move, " +
                 "mouse or right stick to look, Space/A to jump, Shift/L3 to sprint, " +
                 "E/X to interact at the landmark, Escape/Start to pause.");
+
+            Debug.Log(
+                "[Terraverse] Terrain is a generated base, not a finished world. " +
+                "Sculpt it with the Terrain tools; Terraverse > Rebuild Terrain Asset " +
+                "regenerates it from scratch and DISCARDS hand sculpting.");
         }
 
         // -------------------------------------------------------------------
@@ -129,18 +139,27 @@ namespace Terraverse.EditorTools
             return go.transform;
         }
 
-        private static void CreateGround()
+        /// <summary>Drops a transform onto the terrain surface at an X/Z position.</summary>
+        /// <remarks>
+        /// The clearance is deliberate. The CharacterController's capsule starts
+        /// at the transform origin, so spawning exactly on the surface leaves it
+        /// fractionally embedded and the first frame resolves as a penetration
+        /// push rather than a clean landing.
+        /// </remarks>
+        private static void PlaceOnGround(Terrain terrain, Transform target, float x, float z, float clearance)
         {
-            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = "Ground";
-            ground.transform.localScale = new Vector3(10f, 1f, 10f);
+            target.position = new Vector3(x, TerrainBuilder.SampleGround(terrain, x, z) + clearance, z);
         }
 
-        private static void CreatePointOfInterest()
+        private static void CreatePointOfInterest(Terrain terrain)
         {
             var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             cube.name = "Landmark";
-            cube.transform.position = new Vector3(20f, 0.5f, 20f);
+
+            // On the central plateau, so the ground under it is level -- a slope
+            // here would make the interaction probe's reach vary with approach.
+            // Half a unit up, because the cube's origin is its centre.
+            PlaceOnGround(terrain, cube.transform, 20f, 20f, 0.5f);
 
             // RequireComponent adds the SphereCollider, but Reset() only runs
             // when a component is added through the Inspector -- not from code.
