@@ -1,0 +1,297 @@
+using System;
+using Terraverse.World;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Terraverse.Player
+{
+    /// <summary>
+    /// Third-person player: camera-relative movement, sprint on a stamina
+    /// budget, and a short interaction probe out of the camera.
+    /// </summary>
+    [RequireComponent(typeof(CharacterController))]
+    public class PlayerCharacter : MonoBehaviour
+    {
+        [Header("Input")]
+        [Tooltip("Assign Assets/Terraverse/Input/Terraverse.inputactions here.")]
+        [SerializeField] private InputActionAsset inputActions;
+
+        [Header("Camera")]
+        [Tooltip("Leave empty to use Camera.main.")]
+        [SerializeField] private Transform cameraTransform;
+
+        [Header("Movement")]
+        [SerializeField] private float walkSpeed = 4.5f;
+        [SerializeField] private float sprintSpeed = 7.8f;
+        [SerializeField] private float acceleration = 12f;
+        [SerializeField] private float turnSmoothTime = 0.1f;
+        [SerializeField] private float jumpHeight = 1.2f;
+        [SerializeField] private float gravity = -19.62f;
+
+        [Header("Stamina")]
+        [SerializeField] private float maxStamina = 100f;
+        [SerializeField] private float staminaDrainPerSecond = 18f;
+        [SerializeField] private float staminaRegenPerSecond = 22f;
+        [Tooltip("Seconds after sprinting stops before stamina starts returning.")]
+        [SerializeField] private float staminaRegenDelay = 1f;
+
+        [Header("Interaction")]
+        [SerializeField] private float interactionRange = 3.5f;
+        [SerializeField] private float interactionRadius = 0.4f;
+        [Tooltip("How often the interaction probe runs. Every frame is wasteful.")]
+        [SerializeField] private float interactionScanInterval = 0.1f;
+        [SerializeField] private LayerMask interactionMask = ~0;
+
+        public event Action<float, float> StaminaChanged;
+        public event Action<IInteractable> FocusChanged;
+
+        public float Stamina { get; private set; }
+        public float MaxStamina => maxStamina;
+        public bool IsSprinting { get; private set; }
+        public IInteractable Focus { get; private set; }
+
+        private CharacterController _controller;
+        private InputAction _moveAction;
+        private InputAction _jumpAction;
+        private InputAction _sprintAction;
+        private InputAction _interactAction;
+
+        private Vector3 _horizontalVelocity;
+        private float _verticalVelocity;
+        private float _turnSmoothVelocity;
+        private float _timeSinceSprintEnded;
+        private float _timeSinceScan;
+
+        private void Awake()
+        {
+            _controller = GetComponent<CharacterController>();
+            Stamina = maxStamina;
+
+            if (cameraTransform == null && Camera.main != null)
+            {
+                cameraTransform = Camera.main.transform;
+            }
+
+            if (inputActions == null)
+            {
+                Debug.LogError($"[Terraverse] {name} has no InputActionAsset assigned -- " +
+                               "the player cannot move. Assign it in the Inspector.", this);
+                enabled = false;
+                return;
+            }
+
+            var map = inputActions.FindActionMap("Player", throwIfNotFound: false);
+            if (map == null)
+            {
+                Debug.LogError("[Terraverse] Input asset has no 'Player' action map.", this);
+                enabled = false;
+                return;
+            }
+
+            _moveAction = map.FindAction("Move");
+            _jumpAction = map.FindAction("Jump");
+            _sprintAction = map.FindAction("Sprint");
+            _interactAction = map.FindAction("Interact");
+        }
+
+        private void OnEnable()
+        {
+            inputActions?.FindActionMap("Player", throwIfNotFound: false)?.Enable();
+
+            if (_interactAction != null)
+            {
+                _interactAction.performed += OnInteractPerformed;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (_interactAction != null)
+            {
+                _interactAction.performed -= OnInteractPerformed;
+            }
+        }
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+
+            UpdateStamina(dt);
+            UpdateMovement(dt);
+
+            _timeSinceScan += dt;
+            if (_timeSinceScan >= interactionScanInterval)
+            {
+                _timeSinceScan = 0f;
+                ScanForInteractable();
+            }
+        }
+
+        // -------------------------------------------------------------------
+        // Movement
+        // -------------------------------------------------------------------
+
+        private void UpdateMovement(float dt)
+        {
+            Vector2 input = _moveAction?.ReadValue<Vector2>() ?? Vector2.zero;
+
+            // Move relative to where the camera is looking, flattened to the
+            // ground plane so looking up a cliff does not slow the player down.
+            Vector3 forward = cameraTransform != null
+                ? Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized
+                : Vector3.forward;
+            Vector3 right = cameraTransform != null
+                ? Vector3.ProjectOnPlane(cameraTransform.right, Vector3.up).normalized
+                : Vector3.right;
+
+            Vector3 desiredDirection = (forward * input.y + right * input.x);
+            if (desiredDirection.sqrMagnitude > 1f)
+            {
+                desiredDirection.Normalize();
+            }
+
+            float targetSpeed = IsSprinting ? sprintSpeed : walkSpeed;
+            Vector3 targetVelocity = desiredDirection * targetSpeed;
+
+            // Smooth rather than snap, so direction changes read as momentum.
+            _horizontalVelocity = Vector3.MoveTowards(
+                _horizontalVelocity, targetVelocity, acceleration * dt);
+
+            // Face the direction of travel.
+            if (desiredDirection.sqrMagnitude > 0.001f)
+            {
+                float targetYaw = Mathf.Atan2(desiredDirection.x, desiredDirection.z) * Mathf.Rad2Deg;
+                float yaw = Mathf.SmoothDampAngle(
+                    transform.eulerAngles.y, targetYaw, ref _turnSmoothVelocity, turnSmoothTime);
+                transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            }
+
+            // Gravity. A small downward bias while grounded keeps the controller
+            // pinned to slopes instead of skipping down them.
+            if (_controller.isGrounded && _verticalVelocity < 0f)
+            {
+                _verticalVelocity = -2f;
+            }
+
+            if (_jumpAction != null && _jumpAction.WasPressedThisFrame() && _controller.isGrounded)
+            {
+                _verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+            }
+
+            _verticalVelocity += gravity * dt;
+
+            Vector3 motion = _horizontalVelocity + Vector3.up * _verticalVelocity;
+            _controller.Move(motion * dt);
+        }
+
+        // -------------------------------------------------------------------
+        // Stamina
+        // -------------------------------------------------------------------
+
+        private void UpdateStamina(float dt)
+        {
+            float previous = Stamina;
+
+            bool wantsToSprint = _sprintAction != null && _sprintAction.IsPressed();
+
+            // Sprinting needs intent, stamina, and actually moving on the
+            // ground -- holding sprint while standing still should not drain.
+            bool movingOnGround = _controller.isGrounded
+                                  && _horizontalVelocity.sqrMagnitude > 0.1f;
+
+            bool canSprint = wantsToSprint && movingOnGround && Stamina > 0f;
+
+            if (canSprint)
+            {
+                Stamina = Mathf.Max(0f, Stamina - staminaDrainPerSecond * dt);
+                _timeSinceSprintEnded = 0f;
+            }
+            else
+            {
+                _timeSinceSprintEnded += dt;
+                if (_timeSinceSprintEnded >= staminaRegenDelay)
+                {
+                    Stamina = Mathf.Min(maxStamina, Stamina + staminaRegenPerSecond * dt);
+                }
+            }
+
+            IsSprinting = canSprint;
+
+            if (!Mathf.Approximately(previous, Stamina))
+            {
+                StaminaChanged?.Invoke(Stamina, maxStamina);
+            }
+        }
+
+        // -------------------------------------------------------------------
+        // Interaction
+        // -------------------------------------------------------------------
+
+        private void ScanForInteractable()
+        {
+            if (cameraTransform == null)
+            {
+                SetFocus(null);
+                return;
+            }
+
+            // A sphere cast rather than a ray: a ray makes small pickups
+            // frustrating to target with a stick, where fine aim is expensive.
+            bool hit = Physics.SphereCast(
+                cameraTransform.position,
+                interactionRadius,
+                cameraTransform.forward,
+                out RaycastHit hitInfo,
+                interactionRange,
+                interactionMask,
+                QueryTriggerInteraction.Ignore);
+
+            if (!hit)
+            {
+                SetFocus(null);
+                return;
+            }
+
+            var interactable = hitInfo.collider.GetComponentInParent<IInteractable>();
+            SetFocus(interactable != null && interactable.CanInteract(this) ? interactable : null);
+        }
+
+        private void SetFocus(IInteractable next)
+        {
+            if (ReferenceEquals(Focus, next))
+            {
+                return;
+            }
+
+            Focus = next;
+            FocusChanged?.Invoke(next);
+        }
+
+        private void OnInteractPerformed(InputAction.CallbackContext _)
+        {
+            if (Focus != null && Focus.CanInteract(this))
+            {
+                Focus.Interact(this);
+            }
+        }
+
+        // -------------------------------------------------------------------
+        // Save support
+        // -------------------------------------------------------------------
+
+        /// <summary>
+        /// Moves the player without the CharacterController fighting it.
+        /// Setting transform.position directly while the controller is enabled
+        /// gets silently overridden on the next Move call.
+        /// </summary>
+        public void Teleport(Vector3 position, float yaw)
+        {
+            _controller.enabled = false;
+            transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            _controller.enabled = true;
+
+            _horizontalVelocity = Vector3.zero;
+            _verticalVelocity = 0f;
+        }
+    }
+}

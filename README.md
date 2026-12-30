@@ -1,68 +1,51 @@
 # Terraverse
 
-An open world action-adventure built in **Unreal Engine 5**, targeting PC first
-and structured so that Xbox and PlayStation are a port rather than a rewrite.
+An open world action-adventure in **Unity 6**, targeting PC.
 
 ## Status
 
-**Foundation layer, not yet playable.** This repo contains the C++ gameplay
-layer and project configuration. Unreal's binary content assets — the map,
-input assets, Blueprints, UI widgets — have to be authored in the editor, and
-that's a ~45 minute pass documented step by step in
-**[docs/SETUP.md](docs/SETUP.md)**.
-
-It compiles and the systems are complete. It won't play until you do that pass.
+**Scripts done, scene not built yet.** The C# layer is here — movement, camera,
+saves, settings, landmarks. Wiring it into a scene is a ~20 minute pass in the
+editor, documented in **[docs/SETUP.md](docs/SETUP.md)**.
 
 ## What's here
 
 ```
-Source/Terraverse/
-├── Core/         Game mode
-├── Character/    Third-person pawn, player controller
-├── Input/        Input config data asset, device detection
-├── Save/         Versioned save object, async save subsystem
-├── Settings/     Game user settings (look, accessibility, performance modes)
-├── Platform/     Achievements / trophies / sign-in abstraction
-├── World/        Interactable interface, points of interest
-└── UI/           Menu base class with gamepad focus handling
+Assets/Terraverse/
+├── Input/Terraverse.inputactions   Bindings for keyboard+mouse and gamepad
+└── Scripts/
+    ├── Core/        Bootstrap
+    ├── Player/      Character controller, third-person camera
+    ├── Input/       Active-device tracking
+    ├── Save/        Versioned data, async atomic save system
+    ├── Settings/    PlayerPrefs-backed preferences
+    └── World/       Interactable interface, points of interest
 ```
 
-Working features once the content pass is done:
+Once the scene is wired:
 
-- Third-person character with camera-relative movement and sprint on a stamina
-  budget
-- Gamepad and keyboard+mouse fully supported, with correct camera feel on both
-- Points of interest that are discovered by proximity and used by interaction
-- Async, versioned saving with autosave and a saving indicator hook
-- Pause menu that is fully navigable with a d-pad
-- Performance/Quality modes and TV-safe-area settings
+- Third-person movement, camera-relative, with sprint on a stamina budget
+- **Keyboard+mouse and gamepad both feel correct** — not the same code path
+- Landmarks discovered by walking near them, used by pressing a button
+- Async, atomic, versioned saving with autosave
+- Separate mouse and gamepad sensitivity, invert-Y, subtitles toggle
 
 ## Documentation
 
 | | |
 |---|---|
-| **[SETUP.md](docs/SETUP.md)** | Build it and create the content assets. **Start here.** |
-| **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** | How it's put together and why |
-| **[CONSOLE_PATH.md](docs/CONSOLE_PATH.md)** | What shipping on Xbox/PlayStation actually requires |
+| **[SETUP.md](docs/SETUP.md)** | Connect the repo, wire the scene, press play. **Start here.** |
+| **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** | How it fits together and why |
+| **[GIT_AND_UNITY.md](docs/GIT_AND_UNITY.md)** | Meta files, LFS, scene merges |
 | **[ROADMAP.md](docs/ROADMAP.md)** | What to build next, in order |
-
-## The design premise
-
-Every place where PC and console genuinely differ is pushed into one of four
-named seams — input, save, settings, platform — and gameplay code never learns
-which platform it's on. Keeping those seams clean while building the PC game is
-the highest-leverage console work available right now, and it costs nothing
-extra today.
-
-The console gate is real and it is not a code problem: you need platform
-approval, NDAs and purchased dev kits before you can compile a console build at
-all, and the SDKs can never be committed to this repo.
-[CONSOLE_PATH.md](docs/CONSOLE_PATH.md) covers it honestly, including why
-"ship on PC first" is the recommended sequence.
 
 ## Requirements
 
-- Unreal Engine 5.4+
-- Visual Studio 2022 with the Game development with C++ workload (Windows), or
-  Xcode 15+ (macOS)
-- Git LFS — run `git lfs install` before adding any art
+- Unity 6 LTS, Universal Render Pipeline
+- Input System package (included in the URP template)
+- Git LFS — run `git lfs install` before adding art
+
+## Note on history
+
+This repo previously held an Unreal Engine 5 version of the same project. That
+work is still in git history if ever needed, but the project is Unity now.

@@ -1,96 +1,88 @@
 # Roadmap
 
-Ordered by what de-risks the project fastest, not by what's most fun to build.
-Each milestone is meant to end with something you can actually put in front of
-someone.
+Ordered by what de-risks the project fastest. Each milestone ends with
+something you can put in front of someone.
 
-## M0 — Foundation ✅ (this commit)
+## M0 — Foundation ✅
 
-The C++ layer: input, save, settings, platform seams, third-person character,
-points of interest, menu base class. See [ARCHITECTURE.md](ARCHITECTURE.md).
+Scripts for input, save, settings, player, camera, landmarks. See
+[ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## M1 — Playable slice
 
-**Goal: 10 minutes of play that feels good, in one small region.**
+**Goal: ten minutes of play that feels good, in one small area.**
 
-- [ ] Create the content assets in [SETUP.md](SETUP.md) and confirm the game runs
-- [ ] Landscape for a ~2x2 km region — small and dense beats large and empty
-- [ ] Character mesh + animation blueprint (idle / walk / run / jump / fall)
+- [ ] Scene wired up per [SETUP.md](SETUP.md), walking around on a plane
+- [ ] Terrain for a ~500m × 500m area — small and dense beats large and empty
+- [ ] Character model + animations (Mixamo is free and retargets onto Unity rigs)
 - [ ] HUD: stamina bar, interaction prompt, saving indicator
-- [ ] Pause menu with working Resume / Settings / Quit
-- [ ] 5-8 points of interest, each with a reason to be there
-- [ ] Ambient audio and footsteps — cheap, and enormous for how a world feels
+      (the events already exist — `StaminaChanged`, `FocusChanged`, `SaveActivityChanged`)
+- [ ] Pause menu: Resume / Settings / Quit, fully navigable by gamepad
+- [ ] 5–8 landmarks, each with a reason to be there
+- [ ] Footsteps and ambient audio — cheap, and enormous for how a place feels
 
-**Done when:** someone else plays for 10 minutes without you narrating over
-their shoulder, and chooses to walk somewhere because it looked interesting.
-That last part is the whole test for an open world.
+**Done when** someone plays for ten minutes without you narrating, and walks
+somewhere *because it looked interesting*. That last part is the whole test for
+an open world.
 
 ## M2 — Traversal and systems
 
 **Goal: moving through the world is itself enjoyable.**
 
-- [ ] Climbing, sliding, or a mount — pick one and make it excellent
+- [ ] Climbing, gliding, or a mount — pick one, make it excellent
 - [ ] Day/night cycle and weather
-- [ ] Fast travel between discovered points of interest (the save already
-      tracks discovery)
-- [ ] Map / compass UI
-- [ ] Expand `FTerraverseWorldState` for actor state and inventory
-- [ ] PCG for foliage and prop scattering — hand-placing an open world's
-      vegetation is not viable
+- [ ] Fast travel between discovered landmarks (discovery is already saved)
+- [ ] Map and compass
+- [ ] Inventory, and items on `IInteractable`
+- [ ] Expand `SaveData` for world object state
 
 ## M3 — Content pipeline
 
-**Goal: adding a new region takes days, not months.**
+**Goal: adding a new area takes days, not months.**
 
-This is the milestone most solo open-world projects skip and then die on.
+The milestone solo open-world projects skip and then die on.
 
-- [ ] Data-driven POI definitions (data tables, not hand-configured actors)
-- [ ] Reusable modular kit for structures
-- [ ] Level-streaming budget per World Partition cell, and a way to check it
-- [ ] Automated performance test: fly a fixed route, record frame times, fail
-      loudly on regression
+- [ ] Data-driven landmarks (ScriptableObjects, not a prefab per landmark)
+- [ ] Modular kit for structures — one set of walls/floors/roofs, snapped to a grid
+- [ ] Terrain streaming — by this point, one scene won't hold the world
+- [ ] Automated performance check: fixed camera path, record frame times, fail on regression
 
-## M4 — Vertical slice for real
+## M4 — Vertical slice
 
-**Goal: something you could show a publisher, or a platform holder.**
-
-- [ ] One region fully art-passed
-- [ ] A complete quest with beginning, middle and end
+- [ ] One area fully art-passed
+- [ ] A complete quest with a beginning, middle and end
 - [ ] Full audio pass
-- [ ] Settings menu covering every accessibility option in the settings class
-- [ ] Trailer-quality 60 seconds
+- [ ] Settings menu covering everything in `GameSettings`
+- [ ] Sixty seconds of trailer-quality footage
 
-This is also the artefact console developer programmes want to see.
+## M5 — Ship on PC
 
-## M5 — PC ship
-
-- [ ] Steam integration (achievements map onto the existing platform subsystem)
-- [ ] Controller support verified end to end, including hot-plug and disconnect
-- [ ] Localisation pass — text is already in `FText`, keep it that way
-- [ ] Age rating via IARC
+- [ ] Steamworks integration (achievements, cloud saves)
+- [ ] Gamepad verified end to end, including hot-plug mid-session
+- [ ] Steam Deck check — it's a real market and a good performance floor
+- [ ] Localisation pass
+- [ ] Age rating via IARC (free through the storefront for digital)
 - [ ] Playtesting with people who have never seen it
-
-## M6 — Console port
-
-Only after M5 ships. See [CONSOLE_PATH.md](CONSOLE_PATH.md) for what gates this.
-
-- [ ] Platform developer approval, NDAs, dev kits
-- [ ] Console builds of Unreal
-- [ ] Real implementations behind `UTerraversePlatformSubsystem`
-- [ ] Fix `GetSaveUserIndex()` to use the real platform user
-- [ ] Controller disconnect and suspend/resume handling
-- [ ] Platform button glyphs and terminology
-- [ ] Performance passes per SKU
-- [ ] XR / TRC checklist run, then submission
+- [ ] Steam page up early — wishlists before launch matter more than launch day
 
 ---
 
-## The one piece of scope advice
+## Scope advice
 
-The most common failure mode for a solo open-world project isn't technical, and
-it isn't the console gate. It's building a 64 km² world with nothing in it.
+The most common failure for a solo open-world project isn't technical. It's
+building an enormous world with nothing in it.
 
-Cut the map size hard. Then cut it again. A 1 km² region that's genuinely worth
-exploring beats 100 km² of procedurally generated hills, and you can build it
-before you lose interest. You can always add regions — M3 exists to make that
+Cut the map size hard. Then cut it again. A 500m × 500m area genuinely worth
+exploring beats 10km² of procedurally generated hills, and you can finish it
+before you lose interest. Areas can always be added — M3 exists to make that
 cheap.
+
+## If console ever comes back
+
+You dropped console scope, which was the right call for a first project. The
+architecture doesn't close the door: input is already gamepad-first, saves are
+already async and atomic, settings already separate mouse from gamepad. Those
+are the expensive habits, and you have them for free.
+
+Revisiting means Unity Pro, platform approval, and dev kits — but only after a
+shipped PC game, which is the normal path anyway.

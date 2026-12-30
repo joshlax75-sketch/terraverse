@@ -1,121 +1,121 @@
 # Architecture
 
-The organising idea: **gameplay code never knows which platform it is running
-on.** Every place where PC and console genuinely differ is pushed into a named
-seam, and there are only four of them.
+Small project, three ideas. Everything else is ordinary Unity.
 
 ```
-                        ┌─────────────────────────┐
-                        │   Gameplay (character,  │
-                        │   POIs, interaction)    │
-                        └───────────┬─────────────┘
-                                    │ platform-agnostic
-        ┌───────────────┬───────────┼───────────────┬────────────────┐
-        │               │           │               │                │
- ┌──────▼──────┐ ┌──────▼──────┐ ┌──▼───────────┐ ┌─▼─────────────┐
- │   Input     │ │    Save     │ │   Settings   │ │   Platform    │
- │  seam       │ │   seam      │ │    seam      │ │     seam      │
- └─────────────┘ └─────────────┘ └──────────────┘ └───────────────┘
-  device detect   async, no       scalability      achievements /
-  + split look    direct file     profile per      trophies, sign-in
-  actions         I/O             platform
+          ┌──────────────────────────────────┐
+          │  Gameplay (player, POIs, world)  │
+          └────────────────┬─────────────────┘
+                           │
+      ┌────────────────────┼────────────────────┐
+┌─────▼──────┐     ┌───────▼──────┐     ┌───────▼──────┐
+│   Input    │     │     Save     │     │   Settings   │
+│  device-   │     │   async,     │     │  PlayerPrefs │
+│  correct   │     │   atomic,    │     │              │
+│   look     │     │   versioned  │     │              │
+└────────────┘     └──────────────┘     └──────────────┘
 ```
 
-## The four seams
+## 1. Input — device-correct look
 
-### 1. Input — `Source/Terraverse/Input/`
+`ThirdPersonCamera.ApplyLook()` is the one piece of this project worth reading
+carefully.
 
-`UTerraverseInputConfig` is a data asset holding every action, so bindings are
-data rather than code.
+A **mouse reports a delta** — how far it moved since last frame. Already
+frame-rate independent. Multiply it by `Time.deltaTime` and the mouse gets
+*slower* as your framerate rises, which is backwards.
 
-The important design decision is that **mouse look and stick look are separate
-input actions**. They are different kinds of signal: a mouse reports a
-per-frame delta that must be consumed raw, a stick reports a sustained position
-that must be integrated over `DeltaTime`. Sharing one action makes stick aiming
-framerate-dependent, so the camera feels different at 30fps and 60fps. This is
-the single most common thing a PC-first project discovers the first time it
-boots on a console.
+A **stick reports a position** — how far it's pushed, every frame it's held.
+That's a rate. It *must* be multiplied by `Time.deltaTime`, or aiming behaves
+differently at 30fps and 60fps.
 
-`UTerraverseInputDeviceSubsystem` tracks which device the player last actually
-touched and broadcasts changes. UI listens to it for button glyphs. Note the
-question it answers is "is the player holding a controller", *not* "is this
-Windows" — a PC player can pick up a pad mid-session and expects the prompts to
-follow.
+So the camera asks the action which device produced the value:
 
-### 2. Save — `Source/Terraverse/Save/`
+```csharp
+bool fromGamepad = _lookAction?.activeControl?.device is Gamepad;
+```
 
-`UTerraverseSaveSubsystem` is the only thing in the project that persists
-anything, and it enforces two rules that are cert requirements on console and
-easy to violate accidentally on PC:
+and scales each correctly. Stick input also gets an exponential response curve,
+so small movements stay precise for fine aiming while full deflection still
+whips the camera around. Linear stick look is the other reason mouse-tuned
+cameras feel bad on a pad.
 
-- **No direct file I/O.** Consoles do not hand you a writable path; saves go
-  through a platform storage API. A stray `IFileManager` call works fine on
-  Windows and fails cert.
-- **Never block the game thread.** Writes are async, only one is in flight at a
-  time (a second request is queued and coalesced), and `OnSaveActivityChanged`
-  drives the on-screen saving indicator that console guidelines require.
+`InputDeviceTracker` exposes the same question — *is the player holding a
+controller right now* — as an event, for UI that needs to swap button glyphs.
+Note it answers that, not "what platform is this": a PC player can pick up a pad
+mid-session and the prompts should follow them.
 
-`UTerraverseSaveGame` carries a version number from the very first commit.
-Shipping a patch that silently corrupts existing saves is a fast route to
-failing recertification.
+## 2. Save — async, atomic, versioned
 
-### 3. Settings — `Source/Terraverse/Settings/`
+`SaveSystem` is the only thing that persists anything. Three rules:
 
-`UTerraverseGameUserSettings` extends Unreal's own `UGameUserSettings` (wired up
-via `GameUserSettingsClassName` in `DefaultEngine.ini`, so
-`GetGameUserSettings()` already returns it).
+**Never block the main thread.** A synchronous write on a slow drive is a
+visible hitch.
 
-`ApplyPlatformDefaults()` is where the platform split lives: PC runs the engine
-hardware benchmark because the hardware is unknown, console applies a fixed
-hand-tuned profile because it isn't — benchmarking a console on first boot just
-wastes the player's time. It also carries the settings cert tends to ask about:
-safe-zone padding for TV overscan, subtitles, and separate mouse/gamepad
-sensitivity.
+**Writes are atomic.** We write to a temp file, then swap it into place with
+`File.Replace`. A crash or power cut mid-write leaves the previous save intact
+instead of a truncated one. Losing hours of progress to a half-written file is
+the kind of bug players don't forgive.
 
-### 4. Platform — `Source/Terraverse/Platform/`
+**One write at a time.** A request arriving during a write is queued and
+coalesced — saving the newest state once is what you want, not a backlog.
 
-`UTerraversePlatformSubsystem` is the achievements/trophies/sign-in seam.
-Gameplay calls `UnlockAchievement("SomeStableId")` and never learns which
-service that reached. The moment an `#if XBOX` appears in a gameplay file,
-every future platform costs another pass over that file.
+`SaveData.version` exists from the first commit. Adding versioning after people
+have saves is a migration problem; having it from the start costs nothing.
 
-The console implementations **cannot live in this repository** — both console
-SDKs are distributed under NDA and their headers must never be committed to a
-public repo. They belong in `Platforms/<Platform>/`, which `.gitignore`
-excludes. See [CONSOLE_PATH.md](CONSOLE_PATH.md).
+Note that `JsonUtility` can't serialize `Dictionary` or `HashSet`, which is why
+discovered landmarks are a `List<string>` despite being logically a set.
 
-## Everything else
+## 3. Settings — PlayerPrefs, deliberately separate from saves
+
+`GameSettings` is a static class over `PlayerPrefs`. These are per-machine
+preferences, not progress. Keeping them out of the save file means copying a
+save between machines doesn't drag someone else's mouse sensitivity along.
+
+Mouse and gamepad sensitivity are separate values because they're in unrelated
+units — one scales a delta, the other scales a turn rate. One shared slider
+can't serve both.
+
+## The files
 
 | Path | What it does |
 |---|---|
-| `Core/TerraverseGameMode` | Single-player, so `AGameModeBase` — no match state machinery to pay for. Applies first-boot scalability, starts autosave, restores the save outside PIE. |
-| `Character/TerraverseCharacter` | Third-person pawn: camera-relative movement, sprint on a stamina budget, camera-origin sphere sweep for interaction at 10Hz rather than every frame. |
-| `Character/TerraversePlayerController` | Device detection hook and pause menu ownership, including the Slate focus handoff that makes menus gamepad-navigable. |
-| `World/TerraverseInteractable` | Interface. Implemented in C++ and Blueprint, hence `BlueprintNativeEvent` throughout. |
-| `World/TerraversePointOfInterest` | Landmarks. Proximity discovery and button-press interaction are deliberately separate beats. Has an editor map-check for missing IDs. |
-| `UI/TerraverseMenuWidget` | Base for full-screen menus. Exists to guarantee something is always focused when a menu opens. |
+| `Core/GameBootstrap` | Brings services up in a known order, then restores the save. Creates what it needs, so any scene runs standalone. |
+| `Player/PlayerCharacter` | CharacterController movement, camera-relative, sprint on stamina, interaction probe at 10Hz rather than every frame. |
+| `Player/ThirdPersonCamera` | Orbit camera, device-correct look, collision pull-in. |
+| `Input/InputDeviceTracker` | Which device is live, as an event. |
+| `Save/SaveData` | The serialized shape, versioned. |
+| `Save/SaveSystem` | Async atomic writes, autosave, discovery tracking. |
+| `Settings/GameSettings` | PlayerPrefs-backed preferences. |
+| `World/IInteractable` | Small interface: prompt, can-interact, interact. |
+| `World/PointOfInterest` | Landmarks. Discovery and interaction are separate beats. |
 
-## Conventions worth keeping
+## Conventions
 
-- **Stable IDs are authored, never derived.** `PointOfInterestId` is typed in by
-  hand rather than taken from the actor name, because renaming an actor would
-  orphan every shipped save's discovery record.
-- **Tuning values are `UPROPERTY(EditDefaultsOnly)`**, so designers change feel
-  without a recompile.
-- **State changes broadcast delegates** rather than having UI poll on tick.
-- **Periodic work runs on an interval, not every frame.** The interaction scan
-  is the example; consoles have a much tighter CPU budget than the machine
-  you're developing on.
+- **Stable IDs are typed by hand, never derived.** `pointOfInterestId` isn't
+  taken from the GameObject name, because renaming an object would orphan every
+  save's discovery record.
+- **Tuning values are `[SerializeField]`** so you change feel in the Inspector
+  without recompiling.
+- **State changes raise events** rather than having UI poll in `Update`.
+- **Periodic work runs on an interval.** The interaction probe is the example —
+  10Hz is imperceptible to the player and a tenth of the cost.
 
-## Known rough edges
+## Deliberate omissions
 
-- Device detection hooks `InputKey`, which sees key and button presses but not
-  raw mouse *movement* — nudging the mouse alone won't switch prompts back to
-  keyboard glyphs, though any click or keypress will. That trade keeps the hook
-  off the per-frame axis path.
-- `GetSaveUserIndex()` returns 0. That's correct for single-profile
-  single-player, but must become the real platform user index before console
-  submission, or a second signed-in player's progress lands in the first
-  player's storage.
-- Only the player transform and POI discovery persist. Actor state, inventory
-  and quest progress are not yet in `FTerraverseWorldState`.
+- **No Cinemachine.** It's free, excellent, and what most Unity projects end up
+  using for cameras. `ThirdPersonCamera` is dependency-free so the project runs
+  the moment you open it. Swapping later is contained.
+- **No assembly definition.** An `.asmdef` speeds up compiles on a large
+  project, but adds a failure mode now. Worth adding once compile times bite.
+- **No platform abstraction.** The Unreal version had one for console
+  achievements. PC-only means Steamworks later, if ever — not a seam worth
+  building before it has a second implementation.
+
+## Known gaps
+
+- `ThirdPersonCamera` locks the cursor in `OnEnable` and never releases it for a
+  menu. Needs addressing when the pause menu lands.
+- Only player position, yaw and landmark discovery persist. No inventory, no
+  world object state.
+- No pause menu, no HUD. Stamina and focus are events waiting for a listener.

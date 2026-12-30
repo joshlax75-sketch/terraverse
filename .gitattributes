@@ -1,22 +1,97 @@
-# Unreal binary assets must go through Git LFS or the repo becomes unusable fast.
-*.uasset filter=lfs diff=lfs merge=lfs -text
-*.umap   filter=lfs diff=lfs merge=lfs -text
-*.upk    filter=lfs diff=lfs merge=lfs -text
-*.udk    filter=lfs diff=lfs merge=lfs -text
+# ---------------------------------------------------------------------------
+# Unity + git.
+#
+# Unity's Force Text serialization (Project Settings > Editor > Asset
+# Serialization) makes scenes, prefabs and assets YAML rather than binary.
+# That is what lets them be diffed, reviewed and merged -- keep it on.
+# ---------------------------------------------------------------------------
 
-# Common source art / audio
-*.fbx  filter=lfs diff=lfs merge=lfs -text
+# Default: let git decide, normalise line endings in the repo.
+* text=auto
+
+# --- Unity text assets -----------------------------------------------------
+# These are YAML under Force Text. Marking them explicitly as text keeps git
+# from guessing wrong on a file with unusual bytes in it.
+*.cs            text diff=csharp
+*.unity         text
+*.prefab        text
+*.asset         text
+*.mat           text
+*.anim          text
+*.controller    text
+*.overrideController text
+*.physicMaterial text
+*.physicsMaterial2D text
+*.playable      text
+*.mask          text
+*.brush         text
+*.flare         text
+*.fontsettings  text
+*.guiskin       text
+*.giparams      text
+*.renderTexture text
+*.spriteatlas   text
+*.terrainlayer  text
+*.mixer         text
+*.shadervariants text
+*.preset        text
+*.asmdef        text
+*.asmref        text
+*.inputactions  text
+*.meta          text
+*.json          text
+*.md            text
+*.shader        text
+*.hlsl          text
+*.cginc         text
+*.compute       text
+
+# --- Binary assets: Git LFS ------------------------------------------------
+# GitHub's free LFS allowance is roughly 1 GB of storage and 1 GB/month of
+# bandwidth. Art will exceed that; data packs are cheap but not automatic.
+# Run `git lfs install` once before adding any of these.
+
+# Images
 *.png  filter=lfs diff=lfs merge=lfs -text
 *.jpg  filter=lfs diff=lfs merge=lfs -text
+*.jpeg filter=lfs diff=lfs merge=lfs -text
 *.tga  filter=lfs diff=lfs merge=lfs -text
-*.exr  filter=lfs diff=lfs merge=lfs -text
+*.tif  filter=lfs diff=lfs merge=lfs -text
+*.tiff filter=lfs diff=lfs merge=lfs -text
 *.psd  filter=lfs diff=lfs merge=lfs -text
-*.wav  filter=lfs diff=lfs merge=lfs -text
-*.ogg  filter=lfs diff=lfs merge=lfs -text
+*.exr  filter=lfs diff=lfs merge=lfs -text
+*.hdr  filter=lfs diff=lfs merge=lfs -text
 
-# Text files that must keep LF for cross-platform builds
-*.cpp text eol=lf
-*.h   text eol=lf
-*.cs  text eol=lf
-*.ini text eol=lf
-*.md  text eol=lf
+# Models
+*.fbx  filter=lfs diff=lfs merge=lfs -text
+*.obj  filter=lfs diff=lfs merge=lfs -text
+*.blend filter=lfs diff=lfs merge=lfs -text
+*.dae  filter=lfs diff=lfs merge=lfs -text
+*.3ds  filter=lfs diff=lfs merge=lfs -text
+
+# Audio
+*.wav  filter=lfs diff=lfs merge=lfs -text
+*.mp3  filter=lfs diff=lfs merge=lfs -text
+*.ogg  filter=lfs diff=lfs merge=lfs -text
+*.aif  filter=lfs diff=lfs merge=lfs -text
+
+# Video
+*.mp4  filter=lfs diff=lfs merge=lfs -text
+*.mov  filter=lfs diff=lfs merge=lfs -text
+*.webm filter=lfs diff=lfs merge=lfs -text
+
+# Fonts
+*.ttf  filter=lfs diff=lfs merge=lfs -text
+*.otf  filter=lfs diff=lfs merge=lfs -text
+
+# Unity's own binary bundles
+*.unitypackage filter=lfs diff=lfs merge=lfs -text
+*.dll  filter=lfs diff=lfs merge=lfs -text
+
+# --- Merge behaviour -------------------------------------------------------
+# Two people editing the same scene still cannot be auto-merged sensibly.
+# Unity ships UnityYAMLMerge (in the editor's Tools folder) for this; see
+# docs/GIT_AND_UNITY.md. Solo, this rarely comes up.
+*.unity   merge=unityyamlmerge eol=lf
+*.prefab  merge=unityyamlmerge eol=lf
+*.asset   merge=unityyamlmerge eol=lf
