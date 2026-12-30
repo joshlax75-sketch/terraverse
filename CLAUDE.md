@@ -67,6 +67,10 @@ Claude's.** Don't claim a camera or control change is verified from a compile.
   `ThirdPersonCamera` both use `SphereCastNonAlloc` with preallocated buffers
   and an `IsChildOf` check. Keep that shape; results are unsorted, so pick the
   nearest valid hit yourself.
+- **The interaction probe measures from the player, not the camera.** Casting
+  from the camera looks reasonable and is wrong: the camera orbits `distance`
+  units back, so the range is spent before the cast reaches the world in front
+  of the player. Keep the origin on the player and the direction on the camera.
 - **The save loads asynchronously.** `GameBootstrap.Start` awaits it, so it has
   NOT finished during other components' `Start`. Anything restoring state from
   a save must also subscribe to `SaveSystem.LoadCompleted` — see
