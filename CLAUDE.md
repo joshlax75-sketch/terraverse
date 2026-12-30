@@ -127,6 +127,12 @@ Rules that matter:
   it the same way Unity's own `PanelSettingsCreator` does.
 - **Closed panels use `display: none`, not `opacity: 0`.** An invisible but
   present panel still takes focus and still swallows clicks.
+- **`UIDocument.rootVisualElement` is not the UXML's own root element.** The
+  authored root (e.g. `pause-root`) is a child of it. Toggling a class on the
+  document root leaves the authored element's own `is-closed` untouched, and
+  the panel opens perfectly while showing nothing. Query the named element and
+  toggle that. Every element authored with a hide class must be queried by its
+  controller, or it can never be shown.
 - **Gamepad UI navigation needs an `EventSystem` + `InputSystemUIInputModule`.**
   `SceneBuilder` creates one and calls `AssignDefaultActions()`, which uses the
   Input System's built-in UI bindings — so `Terraverse.inputactions` stays
