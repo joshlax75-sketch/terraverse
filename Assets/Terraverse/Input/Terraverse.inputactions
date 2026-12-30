@@ -30,7 +30,7 @@
                     "name": "Jump",
                     "type": "Button",
                     "id": "75a1513a-cb1a-4d4c-8f2f-0869ff00c552",
-                    "expectedControlType": "Button",
+                    "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false,
