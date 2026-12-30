@@ -40,7 +40,13 @@ namespace Terraverse.UI
 
         private InputAction _pauseAction;
 
-        private VisualElement _root;
+        // Two different roots, and conflating them is what made this menu
+        // invisible the first time round. _documentRoot is the UIDocument's own
+        // root; _menuRoot is the "pause-root" element authored in the UXML.
+        // Toggling the document root leaves the UXML element's own is-closed
+        // class untouched, so the menu opens perfectly and shows nothing.
+        private VisualElement _documentRoot;
+        private VisualElement _menuRoot;
         private VisualElement _mainButtons;
         private VisualElement _settingsPanel;
         private Button _resumeButton;
@@ -48,18 +54,28 @@ namespace Terraverse.UI
 
         private void OnEnable()
         {
-            _root = GetComponent<UIDocument>().rootVisualElement;
-            if (_root == null)
+            _documentRoot = GetComponent<UIDocument>().rootVisualElement;
+            if (_documentRoot == null)
             {
                 Debug.LogError("[Terraverse] Pause menu could not reach its UIDocument root.", this);
                 enabled = false;
                 return;
             }
 
-            _mainButtons = _root.Q<VisualElement>("main-buttons");
-            _settingsPanel = _root.Q<VisualElement>("settings-panel");
-            _resumeButton = _root.Q<Button>("resume");
-            _settingsButton = _root.Q<Button>("settings");
+            _menuRoot = _documentRoot.Q<VisualElement>("pause-root");
+            if (_menuRoot == null)
+            {
+                Debug.LogError(
+                    "[Terraverse] Pause menu found no 'pause-root' element in PauseMenu.uxml. " +
+                    "Without it the menu can never be shown.", this);
+                enabled = false;
+                return;
+            }
+
+            _mainButtons = _documentRoot.Q<VisualElement>("main-buttons");
+            _settingsPanel = _documentRoot.Q<VisualElement>("settings-panel");
+            _resumeButton = _documentRoot.Q<Button>("resume");
+            _settingsButton = _documentRoot.Q<Button>("settings");
 
             BindButton("resume", Close);
             BindButton("settings", ShowSettings);
@@ -94,7 +110,7 @@ namespace Terraverse.UI
                     this);
             }
 
-            SetClosed(_root, true);
+            SetClosed(_menuRoot, true);
             IsOpen = false;
         }
 
@@ -138,7 +154,7 @@ namespace Terraverse.UI
             Time.timeScale = 0f;
 
             SetPlayerActive(false);
-            SetClosed(_root, false);
+            SetClosed(_menuRoot, false);
             ShowMainButtons();
         }
 
@@ -152,7 +168,7 @@ namespace Terraverse.UI
             IsOpen = false;
             Time.timeScale = 1f;
 
-            SetClosed(_root, true);
+            SetClosed(_menuRoot, true);
             SetPlayerActive(true);
 
             // PlayerPrefs writes lazily; closing the menu is the natural commit
@@ -209,7 +225,7 @@ namespace Terraverse.UI
 
         private void BindButton(string elementName, System.Action callback)
         {
-            var button = _root.Q<Button>(elementName);
+            var button = _documentRoot.Q<Button>(elementName);
             if (button != null)
             {
                 button.clicked += callback;
@@ -218,25 +234,25 @@ namespace Terraverse.UI
 
         private void BindSettings()
         {
-            var mouse = _root.Q<Slider>("mouse-sensitivity");
+            var mouse = _documentRoot.Q<Slider>("mouse-sensitivity");
             if (mouse != null)
             {
                 mouse.RegisterValueChangedCallback(evt => GameSettings.MouseSensitivity = evt.newValue);
             }
 
-            var pad = _root.Q<Slider>("gamepad-sensitivity");
+            var pad = _documentRoot.Q<Slider>("gamepad-sensitivity");
             if (pad != null)
             {
                 pad.RegisterValueChangedCallback(evt => GameSettings.GamepadSensitivity = evt.newValue);
             }
 
-            var invert = _root.Q<Toggle>("invert-y");
+            var invert = _documentRoot.Q<Toggle>("invert-y");
             if (invert != null)
             {
                 invert.RegisterValueChangedCallback(evt => GameSettings.InvertLookY = evt.newValue);
             }
 
-            var subtitles = _root.Q<Toggle>("subtitles");
+            var subtitles = _documentRoot.Q<Toggle>("subtitles");
             if (subtitles != null)
             {
                 subtitles.RegisterValueChangedCallback(evt => GameSettings.SubtitlesEnabled = evt.newValue);
@@ -250,10 +266,10 @@ namespace Terraverse.UI
         /// </remarks>
         private void SeedSettings()
         {
-            _root.Q<Slider>("mouse-sensitivity")?.SetValueWithoutNotify(GameSettings.MouseSensitivity);
-            _root.Q<Slider>("gamepad-sensitivity")?.SetValueWithoutNotify(GameSettings.GamepadSensitivity);
-            _root.Q<Toggle>("invert-y")?.SetValueWithoutNotify(GameSettings.InvertLookY);
-            _root.Q<Toggle>("subtitles")?.SetValueWithoutNotify(GameSettings.SubtitlesEnabled);
+            _documentRoot.Q<Slider>("mouse-sensitivity")?.SetValueWithoutNotify(GameSettings.MouseSensitivity);
+            _documentRoot.Q<Slider>("gamepad-sensitivity")?.SetValueWithoutNotify(GameSettings.GamepadSensitivity);
+            _documentRoot.Q<Toggle>("invert-y")?.SetValueWithoutNotify(GameSettings.InvertLookY);
+            _documentRoot.Q<Toggle>("subtitles")?.SetValueWithoutNotify(GameSettings.SubtitlesEnabled);
         }
 
         private static void SetClosed(VisualElement element, bool closed)
