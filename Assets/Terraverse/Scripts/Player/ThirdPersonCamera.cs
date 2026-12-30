@@ -66,14 +66,27 @@ namespace Terraverse.Player
 
         private void Awake()
         {
-            if (inputActions != null)
+            // Two different failures with two different fixes, so they get two
+            // different messages. "Could not find the Look action" sent someone
+            // hunting through the input asset when the field was simply empty.
+            if (inputActions == null)
+            {
+                Debug.LogError(
+                    $"[Terraverse] {name} has no InputActionAsset assigned -- the camera cannot look. " +
+                    "Assign Assets/Terraverse/Input/Terraverse.inputactions to its Input Actions field, " +
+                    "or rebuild the scene with Terraverse > Build Playground Scene.", this);
+            }
+            else
             {
                 _lookAction = inputActions.FindActionMap("Player", throwIfNotFound: false)?.FindAction("Look");
-            }
 
-            if (_lookAction == null)
-            {
-                Debug.LogError("[Terraverse] ThirdPersonCamera could not find the Player/Look action.", this);
+                if (_lookAction == null)
+                {
+                    Debug.LogError(
+                        $"[Terraverse] '{inputActions.name}' has no Player/Look action. " +
+                        "If that is Unity's template InputSystem_Actions, assign " +
+                        "Assets/Terraverse/Input/Terraverse.inputactions instead.", this);
+                }
             }
 
             if (target == null)

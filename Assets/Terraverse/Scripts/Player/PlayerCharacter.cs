@@ -78,7 +78,9 @@ namespace Terraverse.Player
             if (inputActions == null)
             {
                 Debug.LogError($"[Terraverse] {name} has no InputActionAsset assigned -- " +
-                               "the player cannot move. Assign it in the Inspector.", this);
+                               "the player cannot move. Assign " +
+                               "Assets/Terraverse/Input/Terraverse.inputactions to its Input Actions " +
+                               "field, or rebuild the scene with Terraverse > Build Playground Scene.", this);
                 enabled = false;
                 return;
             }
@@ -86,7 +88,10 @@ namespace Terraverse.Player
             var map = inputActions.FindActionMap("Player", throwIfNotFound: false);
             if (map == null)
             {
-                Debug.LogError("[Terraverse] Input asset has no 'Player' action map.", this);
+                Debug.LogError(
+                    $"[Terraverse] '{inputActions.name}' has no 'Player' action map. " +
+                    "If that is Unity's template InputSystem_Actions, assign " +
+                    "Assets/Terraverse/Input/Terraverse.inputactions instead.", this);
                 enabled = false;
                 return;
             }
