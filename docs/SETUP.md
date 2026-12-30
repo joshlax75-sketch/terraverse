@@ -64,7 +64,22 @@ Converting later works but rewrites every asset file at once.
 
 ## 4. Build the scene
 
-Open `Assets/Scenes/SampleScene` (or make a new one). Five things:
+**The short way:** menu **Terraverse → Build Playground Scene**. That creates
+`Assets/Scenes/Terraverse_Playground.unity` with everything below already wired
+— bootstrap, player, camera, ground and a landmark — and saves it.
+
+It is worth reading §4.1–4.5 anyway, once. You should know what the scene
+contains before you start changing it, and the hand-built version is how you
+learn where these components live in the editor.
+
+Either way the result is the same. The generated scene has one real advantage:
+delete it, run the menu item, and it comes back identical. A hand-wired scene
+is a sequence of mouse gestures nobody can review or repeat.
+
+---
+
+**The long way.** Open `Assets/Scenes/SampleScene` (or make a new one). Five
+things:
 
 ### 4.1 Bootstrap
 

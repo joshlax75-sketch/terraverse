@@ -1,0 +1,93 @@
+# Terraverse
+
+Solo open-world action-adventure. **Unity 6, URP, PC only.** Console scope was
+dropped deliberately — don't reintroduce it.
+
+The guiding constraint is **a small, dense area rather than a large empty one**.
+Scope discipline matters more than features here. `docs/ROADMAP.md` has the
+milestone order; prefer finishing a milestone over starting the next one.
+
+The developer is new to game development and learning as they go. **Explain
+decisions rather than just making them** — especially Unity-specific ones,
+where the reason is usually non-obvious.
+
+## Layout
+
+```
+Assets/Terraverse/Scripts/   Runtime code, namespaced Terraverse.*
+Assets/Terraverse/Editor/    Editor-only tools (separate assembly)
+Assets/Terraverse/Input/     Terraverse.inputactions
+docs/                        SETUP, ARCHITECTURE, ROADMAP, GIT_AND_UNITY
+```
+
+Namespaces mirror folders: `Terraverse.Core`, `.Player`, `.World`, `.Save`,
+`.Settings`, `.InputLayer` (not `.Input` — that collides with `UnityEngine.Input`).
+
+## What Claude can and cannot do here
+
+**Can:** write and refactor C#; compile; read the Editor log; build scenes via
+Editor scripts; everything git.
+
+**Cannot:** click in the Unity Editor. There is no GUI access. So anything that
+sounds like "drag this onto that field" must instead be written as an Editor
+script using `SerializedObject` / `SerializedProperty` — see
+`Assets/Terraverse/Editor/SceneBuilder.cs` for the established pattern.
+
+Prefer generating scenes in code over hand-authoring `.unity` YAML. It is
+reproducible, reviewable, and survives a scene being deleted.
+
+## Verifying a change
+
+Unity recompiles when the Editor regains focus; the Console is the fast path.
+
+Headless compile (**only when the Editor does not have the project open — Unity
+holds a lock**):
+
+```
+Unity.exe -batchmode -quit -projectPath . -logFile -
+```
+
+Rebuild the playground scene: menu **Terraverse > Build Playground Scene**, or
+
+```
+Unity.exe -batchmode -quit -projectPath . -executeMethod Terraverse.EditorTools.SceneBuilder.BuildPlaygroundScene
+```
+
+Unity lives at `C:\Program Files\Unity\Hub\Editor\<version>\Editor\Unity.exe`;
+the log at `%LOCALAPPDATA%\Unity\Editor\Editor.log`.
+
+**Whether something feels right in Play mode is the developer's call, not
+Claude's.** Don't claim a camera or control change is verified from a compile.
+
+## Conventions that have already bitten
+
+- **Physics probes must skip the player's own colliders.** The camera orbits
+  behind the player and its pivot sits inside the CharacterController capsule,
+  so an `Everything`-masked cast finds the player first. `PlayerCharacter` and
+  `ThirdPersonCamera` both use `SphereCastNonAlloc` with preallocated buffers
+  and an `IsChildOf` check. Keep that shape; results are unsorted, so pick the
+  nearest valid hit yourself.
+- **The save loads asynchronously.** `GameBootstrap.Start` awaits it, so it has
+  NOT finished during other components' `Start`. Anything restoring state from
+  a save must also subscribe to `SaveSystem.LoadCompleted` — see
+  `PointOfInterest`.
+- **Mouse delta vs stick position.** A mouse reports a per-frame delta (already
+  frame-rate independent — do NOT multiply by `deltaTime`); a stick reports a
+  sustained position (a rate — you MUST). `ThirdPersonCamera.ApplyLook` keeps
+  these on separate paths deliberately. Don't unify them.
+- **`JsonUtility` has no `Dictionary` or `HashSet`.** Use `List`. Only public or
+  `[SerializeField]` fields serialize.
+- **Keep API Compatibility Level at .NET Standard 2.1.** `SaveSystem` uses
+  `File.WriteAllTextAsync`, which needs it.
+- **Save IDs are permanent.** `PointOfInterest.pointOfInterestId` and anything
+  else written to the save file must never change once a save exists.
+- Bump `SaveData.CurrentVersion` whenever the save shape changes incompatibly.
+
+## Git
+
+- Unity-tuned `.gitignore` — `Library/` must never be committed.
+- Force Text serialization and Visible Meta Files are on; **always commit
+  `.meta` files**. Scenes and prefabs reference scripts by the GUID stored
+  there, so a missing `.meta` silently breaks references.
+- Git LFS is configured for binary assets.
+- Don't create pull requests unless asked.
