@@ -93,10 +93,17 @@ namespace Terraverse.EditorTools
 
             CreateWorldGen(biomes, player);
             CreatePointOfInterest(worldParams, noise, biomeTable, spawn);
+
+            // Same shader, same emissive lava -- so the game scene needs Bloom
+            // for the same reason the sandbox does.
+            ProceduralWorld.EditorTools.BloomSetup.EnsureGlobalVolume(
+                ProceduralWorld.EditorTools.BloomSetup.GetOrCreateProfile());
             ConfigureCamera(inputAsset, player);
             CreateHud(player);
             CreateEventSystem();
             CreatePauseMenu(inputAsset);
+
+            ProceduralWorld.EditorTools.BloomSetup.EnableCameraPostProcessing(Camera.main);
 
             if (!Directory.Exists(SceneFolder))
             {

@@ -157,6 +157,16 @@ Claude's.** Don't claim a camera or control change is verified from a compile.
   staying identical across editor versions, which would make a seed produce a
   different world after an upgrade. `NoiseGenerator` carries its own gradient
   noise.
+- **Bloom needs three things, and missing any one fails silently.** A Volume
+  with a Bloom override in the scene; post-processing enabled on the *camera*
+  (a Volume alone does nothing — this is the step people miss); and HDR on the
+  pipeline asset so emission above 1 survives. `Tools > WorldGen > Enable Bloom
+  in Open Scene` does all three. Both scene builders call it.
+- **Volume parameters need `overrideState = true`.** A value written without it
+  is stored and then ignored — the most confusing thing about the Volume system.
+- **Two scenes, two purposes.** `Terraverse > Build Playground Scene` is the
+  game. `Tools > WorldGen > Build Explorer Scene` is a bare sandbox — flying
+  camera and world only, no save system writing files during a terrain test.
 - **Reseeding is free; the world is never saved.** Nothing world-shaped goes
   into the scene file. Clear generated chunks before saving a scene.
 
