@@ -1,0 +1,74 @@
+/* Pause menu. Sizes are against the 1920x1080 reference on PanelSettings. */
+
+.is-closed {
+    display: none;
+}
+
+.pause-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(0, 0, 0, 0.65);
+}
+
+.panel {
+    width: 420px;
+    padding-left: 32px;
+    padding-right: 32px;
+    padding-top: 28px;
+    padding-bottom: 28px;
+    background-color: rgba(18, 18, 20, 0.96);
+    border-radius: 8px;
+}
+
+.title {
+    font-size: 28px;
+    color: rgb(245, 245, 245);
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    margin-bottom: 22px;
+}
+
+.section {
+    font-size: 13px;
+    color: rgb(150, 150, 155);
+    -unity-font-style: bold;
+    margin-top: 14px;
+    margin-bottom: 6px;
+}
+
+.menu-button {
+    height: 42px;
+    font-size: 17px;
+    color: rgb(240, 240, 240);
+    background-color: rgb(46, 46, 52);
+    border-radius: 5px;
+    margin-top: 6px;
+    margin-bottom: 6px;
+    border-left-width: 0;
+    border-right-width: 0;
+    border-top-width: 0;
+    border-bottom-width: 0;
+}
+
+.menu-button:hover {
+    background-color: rgb(62, 62, 70);
+}
+
+/* :focus matters more than :hover here -- it is the only feedback a player
+   navigating with a stick ever sees. */
+.menu-button:focus {
+    background-color: rgb(78, 78, 88);
+    color: rgb(255, 255, 255);
+}
+
+.setting {
+    margin-top: 7px;
+    margin-bottom: 7px;
+    font-size: 14px;
+    color: rgb(225, 225, 225);
+}

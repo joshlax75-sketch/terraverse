@@ -6,7 +6,9 @@ using Terraverse.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UIElements;
 
 namespace Terraverse.EditorTools
@@ -39,6 +41,7 @@ namespace Terraverse.EditorTools
         private const string ScenePath = SceneFolder + "/Terraverse_Playground.unity";
 
         private const string UxmlPath = "Assets/Terraverse/UI/HUD.uxml";
+        private const string PauseUxmlPath = "Assets/Terraverse/UI/PauseMenu.uxml";
         private const string PanelSettingsPath = "Assets/Terraverse/UI/TerraversePanelSettings.asset";
 
         // Unity's own PanelSettingsCreator writes the runtime theme to exactly
@@ -69,6 +72,8 @@ namespace Terraverse.EditorTools
             CreatePointOfInterest();
             ConfigureCamera(inputAsset, player);
             CreateHud(player);
+            CreateEventSystem();
+            CreatePauseMenu(inputAsset);
 
             if (!Directory.Exists(SceneFolder))
             {
@@ -81,7 +86,7 @@ namespace Terraverse.EditorTools
             Debug.Log(
                 $"[Terraverse] Built {ScenePath}. Press Play: WASD or left stick to move, " +
                 "mouse or right stick to look, Space/A to jump, Shift/L3 to sprint, " +
-                "E/X to interact at the landmark.");
+                "E/X to interact at the landmark, Escape/Start to pause.");
         }
 
         // -------------------------------------------------------------------
@@ -172,6 +177,52 @@ namespace Terraverse.EditorTools
             var so = new SerializedObject(hud);
             so.FindProperty("player").objectReferenceValue =
                 player != null ? player.GetComponent<PlayerCharacter>() : null;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// UI Toolkit gets its navigation events from an EventSystem, so a menu
+        /// without one cannot be driven by a stick or the arrow keys at all.
+        /// </summary>
+        /// <remarks>
+        /// AssignDefaultActions() uses the Input System's own built-in UI
+        /// bindings -- Navigate, Submit, Cancel, Point, Click. That keeps
+        /// Terraverse.inputactions holding gameplay bindings only, instead of
+        /// growing a UI map that nothing in this project would ever edit.
+        /// </remarks>
+        private static void CreateEventSystem()
+        {
+            if (Object.FindFirstObjectByType<EventSystem>() != null)
+            {
+                return;
+            }
+
+            var go = new GameObject("EventSystem");
+            go.AddComponent<EventSystem>();
+            go.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
+        }
+
+        private static void CreatePauseMenu(InputActionAsset inputAsset)
+        {
+            var uxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(PauseUxmlPath);
+            if (uxml == null)
+            {
+                Debug.LogWarning($"[Terraverse] No UXML at {PauseUxmlPath}; skipping the pause menu.");
+                return;
+            }
+
+            var go = new GameObject("PauseMenu");
+            var document = go.AddComponent<UIDocument>();
+            document.visualTreeAsset = uxml;
+            document.panelSettings = GetOrCreatePanelSettings();
+
+            // Above the HUD, so the dimmed backdrop covers it.
+            document.sortingOrder = 10f;
+
+            var menu = go.AddComponent<Terraverse.UI.PauseMenu>();
+
+            var so = new SerializedObject(menu);
+            so.FindProperty("inputActions").objectReferenceValue = inputAsset;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
