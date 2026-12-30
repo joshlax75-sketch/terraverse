@@ -211,6 +211,24 @@ can be built for you rather than by you.
 Rebind in `Assets/Terraverse/Input/Terraverse.inputactions` — double-click to
 open the editor.
 
+> **The Input Actions editor does not auto-save.** This catches everyone once.
+> Changes live in the window until you press **Save Asset** in its toolbar;
+> close it without pressing that and they are gone, with no warning.
+>
+> Tick **Auto-Save** in the same toolbar and the problem never returns. It is a
+> per-user editor preference, not a project setting, so it does not travel with
+> the repo — set it once on each machine.
+>
+> To confirm an edit actually landed, the asset is a text file under version
+> control:
+>
+> ```bash
+> git status --short Assets/Terraverse/Input/
+> ```
+>
+> A saved change shows the file as modified. Nothing listed means nothing was
+> written, whatever the editor window appeared to show.
+
 ## Layers — the next refinement
 
 Both probes (camera collision, interaction) default their Layer Mask to
