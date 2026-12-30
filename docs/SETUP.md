@@ -52,6 +52,16 @@ Do this now, before making content. Force Text is what makes scenes and prefabs
 YAML instead of binary — diffable, mergeable, and authorable outside the editor.
 Converting later works but rewrites every asset file at once.
 
+> **On compile errors.** The scripts were originally written without Unity
+> available, so they were never compiled. They have since been built against
+> the Unity 6 API surface (API Compatibility Level **.NET Standard 2.1**,
+> language version **C# 9**) and come up clean — no errors, no warnings. Leave
+> the API Compatibility Level alone: `File.WriteAllTextAsync`, used by the save
+> system, needs .NET Standard 2.1, which is Unity 6's default.
+>
+> If the Console does show errors, they are far more likely to be a missing
+> Input System package (step 2) than the code.
+
 ## 4. Build the scene
 
 Open `Assets/Scenes/SampleScene` (or make a new one). Five things:
@@ -75,6 +85,12 @@ have to wire them into every scene by hand.
 
 For something visible, add a Capsule as a child, scaled to about `(0.5, 1, 0.5)`
 at local position `(0, 1, 0)`. A proper character mesh comes later.
+
+> **Remove that child Capsule's Capsule Collider.** Unity's primitive Capsule
+> ships with one, and the player should have exactly one collider — the
+> Character Controller. A second collider riding along is a source of odd
+> physics and of probes hitting the player instead of the world. The scripts
+> filter out self-hits either way, so this is hygiene, not a fix.
 
 ### 4.3 Camera
 
@@ -117,6 +133,11 @@ You should be able to:
 Check the Console for the save path. On Windows that's under
 `%AppData%\..\LocalLow\<company>\Terraverse\`.
 
+> **The camera locks your mouse cursor on Play.** That's deliberate — a
+> third-person camera needs the pointer captured. Press **Escape** to get the
+> cursor back so you can click out of the Game view. (Escape is also bound to
+> Pause, which does nothing yet.)
+
 ## 6. Commit
 
 ```bash
@@ -157,10 +178,29 @@ can be built for you rather than by you.
 Rebind in `Assets/Terraverse/Input/Terraverse.inputactions` — double-click to
 open the editor.
 
+## Layers — the next refinement
+
+Both probes (camera collision, interaction) default their Layer Mask to
+*Everything*. That works, because the scripts explicitly skip colliders
+belonging to the player. The tidier version, once you have more than a
+placeholder scene: make a `Player` layer, put the Player on it, and uncheck it
+on both masks. Then the probes never consider the player at all, which is
+cheaper than filtering the results.
+
+Worth doing when you add a second character, not before.
+
 ## If the input asset won't import
 
-It was generated as JSON rather than saved from the editor, so it's the most
-likely thing here to need fixing. If Unity rejects it: delete it, right-click
-in `Assets/Terraverse/Input/` → Create → Input Actions, name it `Terraverse`,
-and recreate the table above. Ten minutes, and you'll learn the editor you'll
-be living in anyway.
+It was hand-written as JSON rather than saved from the editor, so it was the
+most likely thing here to need fixing.
+
+It has since been checked field-by-field against the Input System's own
+serializer (`InputActionAsset.ReadFileJson`, `InputActionMap.ReadMapJson`,
+`ReadActionJson`, `BindingJson`, `InputControlScheme.SchemeJson`) and every
+control path against the `Gamepad` layout. The schema matches and the GUIDs are
+well-formed, so it should import as-is.
+
+If Unity still rejects it: delete it, right-click in
+`Assets/Terraverse/Input/` → Create → Input Actions, name it `Terraverse`, and
+recreate the table above. Ten minutes, and you'll learn the editor you'll be
+living in anyway.

@@ -61,13 +61,17 @@ namespace Terraverse.Save
 
         private void Update()
         {
+            // Playtime accrues regardless of the autosave setting. It used to sit
+            // below the early return, so turning autosave off (a normal thing to
+            // do while iterating) silently froze the playtime counter.
+            Current.playtimeSeconds += Time.deltaTime;
+
             if (autosaveIntervalSeconds <= 0f)
             {
                 return;
             }
 
             _autosaveTimer += Time.deltaTime;
-            Current.playtimeSeconds += Time.deltaTime;
 
             if (_autosaveTimer >= autosaveIntervalSeconds)
             {
@@ -105,6 +109,11 @@ namespace Terraverse.Save
             {
                 GatherState();
                 string json = JsonUtility.ToJson(Current, prettyPrint: true);
+
+                // Unity normally creates persistentDataPath for us, but a missing
+                // directory turns into a DirectoryNotFoundException on the very
+                // first save, which is a miserable thing to debug. This is free.
+                Directory.CreateDirectory(Path.GetDirectoryName(SavePath));
 
                 // Write to a temp file first, then swap it in. The swap is
                 // atomic, so there is never a moment where the real save file

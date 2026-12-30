@@ -60,6 +60,10 @@ namespace Terraverse.Player
         private float _yaw;
         private float _pitch;
 
+        // Reused so the per-frame collision probe allocates nothing. Eight is
+        // ample: we only need the nearest few hits between pivot and camera.
+        private readonly RaycastHit[] _collisionHits = new RaycastHit[8];
+
         private void Awake()
         {
             if (inputActions != null)
@@ -174,19 +178,50 @@ namespace Terraverse.Player
         {
             Quaternion rotation = Quaternion.Euler(_pitch, _yaw, 0f);
             Vector3 pivot = target.position + pivotOffset + rotation * shoulderOffset;
-            Vector3 desired = pivot - rotation * Vector3.forward * distance;
+            Vector3 back = -(rotation * Vector3.forward);
 
             // Pull the camera in rather than letting it clip through walls.
+            //
+            // The probe must skip the player's own colliders. The pivot sits at
+            // head height INSIDE the CharacterController capsule, so an
+            // unfiltered cast reports the player at distance ~0 and pins the
+            // camera to minDistance forever -- the classic "camera stuck in the
+            // character's back" bug.
+            //
+            // SphereCastNonAlloc rather than SphereCast because SphereCast
+            // returns only the first hit, which here is the player. The results
+            // are NOT sorted by distance, so we pick the nearest ourselves.
             float finalDistance = distance;
-            if (Physics.SphereCast(pivot, collisionRadius, (desired - pivot).normalized,
-                    out RaycastHit hit, distance, collisionMask, QueryTriggerInteraction.Ignore))
+
+            int count = Physics.SphereCastNonAlloc(
+                pivot,
+                collisionRadius,
+                back,
+                _collisionHits,
+                distance,
+                collisionMask,
+                QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < count; i++)
             {
-                finalDistance = Mathf.Max(minDistance, hit.distance);
+                RaycastHit hit = _collisionHits[i];
+
+                // IsChildOf is true for the transform itself as well as its
+                // children, which is exactly the "belongs to the player" test.
+                if (hit.collider.transform.IsChildOf(target))
+                {
+                    continue;
+                }
+
+                if (hit.distance < finalDistance)
+                {
+                    finalDistance = hit.distance;
+                }
             }
 
-            transform.SetPositionAndRotation(
-                pivot - rotation * Vector3.forward * finalDistance,
-                rotation);
+            finalDistance = Mathf.Max(minDistance, finalDistance);
+
+            transform.SetPositionAndRotation(pivot + back * finalDistance, rotation);
         }
     }
 }

@@ -50,13 +50,6 @@ namespace Terraverse.World
 
         private void Start()
         {
-            // Restore discovery so a landmark found hours ago does not
-            // re-announce itself on every scene load.
-            if (SaveSystem.Instance != null)
-            {
-                IsDiscovered = SaveSystem.Instance.IsDiscovered(pointOfInterestId);
-            }
-
             if (string.IsNullOrWhiteSpace(pointOfInterestId))
             {
                 // Silent persistence failures are the worst kind -- invisible
@@ -64,6 +57,45 @@ namespace Terraverse.World
                 Debug.LogWarning(
                     $"[Terraverse] Point of interest '{name}' has no ID; its discovery will not be saved.",
                     this);
+            }
+
+            // Restore discovery so a landmark found hours ago does not
+            // re-announce itself on every scene load.
+            RefreshFromSave();
+
+            // ...but reading it once here is not enough. GameBootstrap kicks off
+            // an ASYNC load, which awaits a file read and therefore has not
+            // finished by the time this Start runs -- the save is still the
+            // default empty one. Without this subscription every landmark
+            // re-announces itself on load, which is the exact bug the line above
+            // was meant to prevent.
+            if (SaveSystem.Instance != null)
+            {
+                SaveSystem.Instance.LoadCompleted += HandleLoadCompleted;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (SaveSystem.Instance != null)
+            {
+                SaveSystem.Instance.LoadCompleted -= HandleLoadCompleted;
+            }
+        }
+
+        private void HandleLoadCompleted(bool success)
+        {
+            if (success)
+            {
+                RefreshFromSave();
+            }
+        }
+
+        private void RefreshFromSave()
+        {
+            if (SaveSystem.Instance != null)
+            {
+                IsDiscovered = SaveSystem.Instance.IsDiscovered(pointOfInterestId);
             }
         }
 

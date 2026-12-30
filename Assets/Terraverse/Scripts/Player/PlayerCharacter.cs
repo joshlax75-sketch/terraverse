@@ -62,6 +62,9 @@ namespace Terraverse.Player
         private float _timeSinceSprintEnded;
         private float _timeSinceScan;
 
+        // Reused so the interaction probe allocates nothing per scan.
+        private readonly RaycastHit[] _interactionHits = new RaycastHit[8];
+
         private void Awake()
         {
             _controller = GetComponent<CharacterController>();
@@ -237,23 +240,50 @@ namespace Terraverse.Player
 
             // A sphere cast rather than a ray: a ray makes small pickups
             // frustrating to target with a stick, where fine aim is expensive.
-            bool hit = Physics.SphereCast(
+            //
+            // NonAlloc, and filtered, for one specific reason: the camera orbits
+            // BEHIND the player, so a cast forward from it travels through the
+            // player's own capsule on its way out. Plain SphereCast returns only
+            // the first hit -- the player -- which carries no IInteractable, so
+            // Focus would be null forever and Interact would never fire.
+            int count = Physics.SphereCastNonAlloc(
                 cameraTransform.position,
                 interactionRadius,
                 cameraTransform.forward,
-                out RaycastHit hitInfo,
+                _interactionHits,
                 interactionRange,
                 interactionMask,
                 QueryTriggerInteraction.Ignore);
 
-            if (!hit)
+            IInteractable best = null;
+            float bestDistance = float.MaxValue;
+
+            // Results come back unsorted, so find the nearest valid one.
+            for (int i = 0; i < count; i++)
             {
-                SetFocus(null);
-                return;
+                RaycastHit hitInfo = _interactionHits[i];
+
+                if (hitInfo.collider.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                if (hitInfo.distance >= bestDistance)
+                {
+                    continue;
+                }
+
+                var candidate = hitInfo.collider.GetComponentInParent<IInteractable>();
+                if (candidate == null || !candidate.CanInteract(this))
+                {
+                    continue;
+                }
+
+                best = candidate;
+                bestDistance = hitInfo.distance;
             }
 
-            var interactable = hitInfo.collider.GetComponentInParent<IInteractable>();
-            SetFocus(interactable != null && interactable.CanInteract(this) ? interactable : null);
+            SetFocus(best);
         }
 
         private void SetFocus(IInteractable next)
