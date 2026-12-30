@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="PauseMenu.uss" />
+
+    <!--
+      display:none rather than opacity:0 for anything closed. An invisible but
+      present panel still takes focus and still swallows clicks, which is the
+      usual reason a "hidden" menu breaks the game underneath it.
+    -->
+    <ui:VisualElement name="pause-root" class="pause-root is-closed">
+        <ui:VisualElement name="panel" class="panel">
+            <ui:Label text="Paused" class="title" />
+
+            <ui:VisualElement name="main-buttons" class="group">
+                <ui:Button name="resume" text="Resume" class="menu-button" />
+                <ui:Button name="settings" text="Settings" class="menu-button" />
+                <ui:Button name="quit" text="Quit" class="menu-button" />
+            </ui:VisualElement>
+
+            <ui:VisualElement name="settings-panel" class="group is-closed">
+                <ui:Label text="Look" class="section" />
+                <ui:Slider name="mouse-sensitivity" label="Mouse sensitivity"
+                           low-value="0.05" high-value="5" class="setting" />
+                <ui:Slider name="gamepad-sensitivity" label="Gamepad sensitivity"
+                           low-value="0.05" high-value="5" class="setting" />
+                <ui:Toggle name="invert-y" label="Invert look Y" class="setting" />
+                <ui:Label text="Accessibility" class="section" />
+                <ui:Toggle name="subtitles" label="Subtitles" class="setting" />
+                <ui:Button name="settings-back" text="Back" class="menu-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

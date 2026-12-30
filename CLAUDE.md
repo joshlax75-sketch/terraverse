@@ -125,6 +125,18 @@ Rules that matter:
 - A `PanelSettings` without a `themeStyleSheet` renders text with no font. The
   theme is a one-line text file; `SceneBuilder.GetOrCreateRuntimeTheme` writes
   it the same way Unity's own `PanelSettingsCreator` does.
+- **Closed panels use `display: none`, not `opacity: 0`.** An invisible but
+  present panel still takes focus and still swallows clicks.
+- **Gamepad UI navigation needs an `EventSystem` + `InputSystemUIInputModule`.**
+  `SceneBuilder` creates one and calls `AssignDefaultActions()`, which uses the
+  Input System's built-in UI bindings — so `Terraverse.inputactions` stays
+  gameplay-only and never grows a UI map.
+- **Focus something when a menu opens.** A gamepad has no pointer; a menu with
+  nothing focused cannot be navigated at all. Style `:focus`, not just `:hover`.
+- **Pausing disables `PlayerCharacter` and `ThirdPersonCamera`**, not just
+  `Time.timeScale`. Zero timescale stops movement, but the camera reads raw
+  mouse delta and would keep turning behind the menu. Disabling the camera also
+  releases and re-locks the cursor through its own OnEnable/OnDisable.
 - Components reading `UIDocument.rootVisualElement` need a positive
   `[DefaultExecutionOrder]`; `UIDocument` has none, so the root is not built
   until its own `OnEnable` has run.
