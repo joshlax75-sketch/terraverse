@@ -12,7 +12,7 @@ Scripts for input, save, settings, player, camera, landmarks. See
 
 **Goal: ten minutes of play that feels good, in one small area.**
 
-- [ ] Scene wired up per [SETUP.md](SETUP.md), walking around on a plane
+- [x] Scene wired up per [SETUP.md](SETUP.md), walking around on a plane
 - [ ] Terrain for a ~500m × 500m area — small and dense beats large and empty
 - [ ] Character model + animations (Mixamo is free and retargets onto Unity rigs)
 - [ ] HUD: stamina bar, interaction prompt, saving indicator
