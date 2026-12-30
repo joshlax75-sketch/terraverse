@@ -77,6 +77,9 @@ Claude's.** Don't claim a camera or control change is verified from a compile.
   these on separate paths deliberately. Don't unify them.
 - **`JsonUtility` has no `Dictionary` or `HashSet`.** Use `List`. Only public or
   `[SerializeField]` fields serialize.
+- **Active Input Handling** (Player settings) must be *Input System Package
+  (New)* or *Both*. If it is *Old*, everything compiles and no input arrives —
+  check this before debugging input code.
 - **Keep API Compatibility Level at .NET Standard 2.1.** `SaveSystem` uses
   `File.WriteAllTextAsync`, which needs it.
 - **Save IDs are permanent.** `PointOfInterest.pointOfInterestId` and anything

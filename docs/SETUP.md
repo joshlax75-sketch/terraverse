@@ -41,6 +41,15 @@ enable the new backend — say yes.
 
 Nothing here will compile without it.
 
+> **Then check the backend is actually switched on.** Project Settings →
+> Player → Other Settings → **Active Input Handling** must be
+> *Input System Package (New)* or *Both* — not *Input Manager (Old)*.
+>
+> This one is nasty because it isn't a compile error. The package is present,
+> everything builds clean, and the game simply ignores every key you press.
+> Unity normally offers to set this when the package installs and restarts the
+> editor; if you clicked past that prompt, this is where it lives.
+
 ## 3. Two editor settings
 
 **Edit → Project Settings → Editor:**
