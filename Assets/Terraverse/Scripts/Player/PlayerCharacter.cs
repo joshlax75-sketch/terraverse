@@ -45,6 +45,9 @@ namespace Terraverse.Player
         [SerializeField] private float interactionScanInterval = 0.1f;
         [SerializeField] private LayerMask interactionMask = ~0;
 
+        [Tooltip("Layers counted as ground when a loaded save has to be put back on the surface.")]
+        [SerializeField] private LayerMask groundMask = ~0;
+
         public event Action<float, float> StaminaChanged;
         public event Action<IInteractable> FocusChanged;
 
@@ -67,6 +70,11 @@ namespace Terraverse.Player
 
         // Reused so the interaction probe allocates nothing per scan.
         private readonly RaycastHit[] _interactionHits = new RaycastHit[8];
+        private readonly RaycastHit[] _groundHits = new RaycastHit[8];
+
+        // Tall enough to clear the terrain's 60m range from below.
+        private const float GroundProbeHeight = 250f;
+        private const float GroundClearance = 0.1f;
 
         private void Awake()
         {
@@ -357,12 +365,76 @@ namespace Terraverse.Player
         /// </summary>
         public void Teleport(Vector3 position, float yaw)
         {
+            position = LiftOutOfGround(position);
+
             _controller.enabled = false;
             transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
             _controller.enabled = true;
 
             _horizontalVelocity = Vector3.zero;
             _verticalVelocity = 0f;
+        }
+
+        /// <summary>Raises a position to the surface if the world has risen above it.</summary>
+        /// <remarks>
+        /// A saved position outlives the ground it was recorded on. Replacing
+        /// the flat plane with terrain moved the surface about seven metres up,
+        /// which left every existing save underneath the world: the controller
+        /// either ejects the player or they drop straight through, with nothing
+        /// logged to explain it. Sculpting terrain later would do the same.
+        ///
+        /// Putting them back on the surface is better than invalidating the
+        /// save -- the save is still perfectly good, it is the world that moved.
+        ///
+        /// Only ever raises, never lowers. A save made mid-jump, or on top of
+        /// something, is a position worth restoring as it is.
+        ///
+        /// Triggers are ignored deliberately: a point of interest's discovery
+        /// sphere is fifteen metres across, and a probe that collides with one
+        /// would strand the player in the air above the landmark.
+        /// </remarks>
+        private Vector3 LiftOutOfGround(Vector3 position)
+        {
+            Vector3 origin = position + Vector3.up * GroundProbeHeight;
+
+            int count = Physics.RaycastNonAlloc(
+                origin,
+                Vector3.down,
+                _groundHits,
+                GroundProbeHeight,
+                groundMask,
+                QueryTriggerInteraction.Ignore);
+
+            // The lowest surface that is still ABOVE the saved position is the
+            // one trapping the player. Anything below them is ground they could
+            // legitimately be standing over.
+            float surface = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                // Same reason as every other probe here: the player's own
+                // colliders are in the way and are not ground.
+                if (_groundHits[i].collider.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                float y = _groundHits[i].point.y;
+                if (y > position.y && y < surface)
+                {
+                    surface = y;
+                }
+            }
+
+            if (float.IsPositiveInfinity(surface))
+            {
+                return position;
+            }
+
+            Debug.Log(
+                $"[Terraverse] Saved position was {surface - position.y:F1}m below the ground " +
+                "-- the world has changed since it was written. Put back on the surface.");
+
+            return new Vector3(position.x, surface + GroundClearance, position.z);
         }
     }
 }
