@@ -15,7 +15,7 @@ Scripts for input, save, settings, player, camera, landmarks. See
 - [x] Scene wired up per [SETUP.md](SETUP.md), walking around on a plane
 - [ ] Terrain for a ~500m × 500m area — small and dense beats large and empty
 - [ ] Character model + animations (Mixamo is free and retargets onto Unity rigs)
-- [ ] HUD: stamina bar, interaction prompt, saving indicator
+- [x] HUD: stamina bar, interaction prompt, saving indicator
       (the events already exist — `StaminaChanged`, `FocusChanged`, `SaveActivityChanged`)
 - [ ] Pause menu: Resume / Settings / Quit, fully navigable by gamepad
 - [ ] 5–8 landmarks, each with a reason to be there
