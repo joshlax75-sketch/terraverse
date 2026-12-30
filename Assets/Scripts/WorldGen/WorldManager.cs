@@ -29,7 +29,14 @@ namespace ProceduralWorld
     /// fast-moving player sees terrain arrive slightly late rather than the game
     /// stuttering.
     /// </remarks>
+    /// <remarks>
+    /// Runs early. A player standing on streamed terrain needs a baked collider
+    /// under them on the very first frame, and chunks arrive asynchronously --
+    /// so without priming the player spends the first second falling through an
+    /// empty world and lands wherever the first chunk happens to appear.
+    /// </remarks>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(-100)]
     [AddComponentMenu("WorldGen/World Manager")]
     public sealed class WorldManager : MonoBehaviour
     {
@@ -55,6 +62,12 @@ namespace ProceduralWorld
 
         [Tooltip("Meshes uploaded to the GPU per frame. Raising this trades smoothness for pop-in.")]
         [Range(1, 16)] [SerializeField] private int maxUploadsPerFrame = 2;
+
+        [Header("Spawn")]
+        [Tooltip("Build the chunks under the player synchronously on Start, so there is ground on frame one.")]
+        [SerializeField] private bool primeOnStart = true;
+
+        [Range(0, 3)] [SerializeField] private int primeRadiusInChunks = 1;
 
         [Header("Props")]
         [SerializeField] private PropSpawner propSpawner;
@@ -124,6 +137,129 @@ namespace ProceduralWorld
 
             _lastPlayerChunk = new Vector2Int(int.MinValue, int.MinValue);
             _ready = true;
+        }
+
+        private void Start()
+        {
+            if (!primeOnStart)
+            {
+                return;
+            }
+
+            Transform target = ResolveTarget();
+            PrimeAt(target != null ? target.position : Vector3.zero, primeRadiusInChunks);
+        }
+
+        /// <summary>
+        /// Builds and colliders the chunks around a position synchronously.
+        /// </summary>
+        /// <remarks>
+        /// Blocks, deliberately. This runs once at startup, where a few frames
+        /// of hitch is invisible behind a loading screen and the alternative is
+        /// the player falling out of the world.
+        /// </remarks>
+        public void PrimeAt(Vector3 worldPosition, int radiusInChunks = 1)
+        {
+            if (!_ready)
+            {
+                Rebuild();
+            }
+
+            Vector2Int centre = WorldToChunk(worldPosition);
+
+            for (int dz = -radiusInChunks; dz <= radiusInChunks; dz++)
+            {
+                for (int dx = -radiusInChunks; dx <= radiusInChunks; dx++)
+                {
+                    var coord = new Vector2Int(centre.x + dx, centre.y + dz);
+                    if (_active.ContainsKey(coord))
+                    {
+                        continue;
+                    }
+
+                    ChunkMeshBuilder.MeshData data =
+                        ChunkMeshBuilder.Build(_params, _noise, _biomeTable, coord.x, coord.y);
+
+                    TerrainChunk chunk = Rent();
+                    chunk.Apply(coord, _params.ChunkSize, data);
+                    chunk.SetColliderEnabled(true);
+                    _active[coord] = chunk;
+
+                    if (propSpawner != null)
+                    {
+                        propSpawner.Populate(chunk, _params, _noise, biomes, _biomeTable);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Ground height at an X/Z, in metres relative to sea level.</summary>
+        /// <remarks>
+        /// Pure arithmetic over the noise -- no collider, no chunk and no
+        /// physics needed, so it answers before anything has been generated.
+        /// That is what makes it usable for placing things at edit time.
+        /// </remarks>
+        public float SampleGroundHeight(float x, float z)
+        {
+            if (!_ready)
+            {
+                Rebuild();
+            }
+
+            return ChunkMeshBuilder.SampleHeight(_params, _noise, _biomeTable, x, z);
+        }
+
+        /// <summary>Finds dry, reasonably flat ground near a position.</summary>
+        /// <remarks>
+        /// With the archipelago mask on, roughly half the world is ocean, so the
+        /// origin is as likely as not to be underwater. Searching outward in
+        /// rings keeps the spawn as close to the requested point as the terrain
+        /// allows, rather than jumping somewhere arbitrary.
+        /// </remarks>
+        public bool TryFindLandSpawn(Vector3 near, float searchRadius, float minimumHeight, out Vector3 spawn)
+        {
+            if (!_ready)
+            {
+                Rebuild();
+            }
+
+            const int Samples = 16;
+            float step = Mathf.Max(4f, _params.ChunkSize * 0.25f);
+
+            for (float radius = 0f; radius <= searchRadius; radius += step)
+            {
+                int count = radius <= 0f ? 1 : Samples;
+
+                for (int i = 0; i < count; i++)
+                {
+                    float angle = i / (float)count * Mathf.PI * 2f;
+                    float x = near.x + Mathf.Cos(angle) * radius;
+                    float z = near.z + Mathf.Sin(angle) * radius;
+
+                    float height = SampleGroundHeight(x, z);
+                    if (height < minimumHeight)
+                    {
+                        continue;
+                    }
+
+                    // Reject slopes. Spawning on a steep face means sliding the
+                    // moment control is handed over.
+                    float probe = 2f;
+                    float dx = SampleGroundHeight(x + probe, z) - height;
+                    float dz = SampleGroundHeight(x, z + probe) - height;
+
+                    if (Mathf.Abs(dx) > probe || Mathf.Abs(dz) > probe)
+                    {
+                        continue;
+                    }
+
+                    spawn = new Vector3(x, height, z);
+                    return true;
+                }
+            }
+
+            spawn = new Vector3(near.x, SampleGroundHeight(near.x, near.z), near.z);
+            return false;
         }
 
         private void Update()

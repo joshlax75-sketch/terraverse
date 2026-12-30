@@ -68,13 +68,31 @@ namespace Terraverse.EditorTools
 
             CreateBootstrap();
 
-            // Terrain first: everything else is positioned onto its surface.
-            Terrain terrain = TerrainBuilder.CreateTerrainObject();
+            // The world is streamed, so there is no terrain object to place
+            // things onto. Heights come from the generator directly, which is
+            // pure arithmetic over the noise and answers before anything has
+            // been generated.
+            ProceduralWorld.BiomeData[] biomes =
+                ProceduralWorld.EditorTools.BiomeDefaultsCreator.LoadOrCreate();
+
+            var worldSettings = new ProceduralWorld.WorldSettings();
+            ProceduralWorld.WorldParams worldParams = worldSettings.ToParams();
+            var noise = new ProceduralWorld.NoiseGenerator(worldParams.Seed);
+            ProceduralWorld.BiomeSelector.Snapshot[] biomeTable =
+                ProceduralWorld.BiomeSelector.BuildTable(biomes);
+
+            Vector3 spawn = FindLandSpawn(worldParams, noise, biomeTable, Vector3.zero, 900f);
 
             Transform player = CreatePlayer(inputAsset);
-            PlaceOnGround(terrain, player, 0f, 0f, 0.1f);
 
-            CreatePointOfInterest(terrain);
+            // The CharacterController's capsule starts at the transform origin,
+            // so spawning exactly on the surface leaves it fractionally
+            // embedded and the first frame resolves as a penetration push
+            // rather than a clean landing.
+            player.position = spawn + Vector3.up * 0.1f;
+
+            CreateWorldGen(biomes, player);
+            CreatePointOfInterest(worldParams, noise, biomeTable, spawn);
             ConfigureCamera(inputAsset, player);
             CreateHud(player);
             CreateEventSystem();
@@ -94,9 +112,9 @@ namespace Terraverse.EditorTools
                 "E/X to interact at the landmark, Escape/Start to pause.");
 
             Debug.Log(
-                "[Terraverse] Terrain is a generated base, not a finished world. " +
-                "Sculpt it with the Terrain tools; Terraverse > Rebuild Terrain Asset " +
-                "regenerates it from scratch and DISCARDS hand sculpting.");
+                "[Terraverse] The world is streamed and infinite -- there is no terrain object " +
+                "in the scene. Chunks generate around the player from the seed on WorldManager, " +
+                "so nothing world-shaped is saved into the scene file.");
         }
 
         // -------------------------------------------------------------------
@@ -139,27 +157,101 @@ namespace Terraverse.EditorTools
             return go.transform;
         }
 
-        /// <summary>Drops a transform onto the terrain surface at an X/Z position.</summary>
-        /// <remarks>
-        /// The clearance is deliberate. The CharacterController's capsule starts
-        /// at the transform origin, so spawning exactly on the surface leaves it
-        /// fractionally embedded and the first frame resolves as a penetration
-        /// push rather than a clean landing.
-        /// </remarks>
-        private static void PlaceOnGround(Terrain terrain, Transform target, float x, float z, float clearance)
+        /// <summary>Creates the streaming world and points it at the player.</summary>
+        private static void CreateWorldGen(ProceduralWorld.BiomeData[] biomes, Transform player)
         {
-            target.position = new Vector3(x, TerrainBuilder.SampleGround(terrain, x, z) + clearance, z);
+            var go = new GameObject("WorldGen");
+
+            var spawner = go.AddComponent<ProceduralWorld.PropSpawner>();
+            var manager = go.AddComponent<ProceduralWorld.WorldManager>();
+
+            var so = new SerializedObject(manager);
+
+            SerializedProperty array = so.FindProperty("biomes");
+            array.arraySize = biomes.Length;
+            for (int i = 0; i < biomes.Length; i++)
+            {
+                array.GetArrayElementAtIndex(i).objectReferenceValue = biomes[i];
+            }
+
+            so.FindProperty("playerTransform").objectReferenceValue = player;
+            so.FindProperty("propSpawner").objectReferenceValue = spawner;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void CreatePointOfInterest(Terrain terrain)
+        /// <summary>Dry, reasonably flat ground near a position.</summary>
+        /// <remarks>
+        /// Roughly half the generated world is ocean, so the origin is as likely
+        /// as not to be underwater. Rings outward keep the spawn as near the
+        /// requested point as the terrain allows.
+        ///
+        /// This reads the generator directly rather than raycasting: at the time
+        /// the scene is built nothing has been generated, so there is no
+        /// collider to hit. Height is pure arithmetic over the noise and answers
+        /// regardless.
+        /// </remarks>
+        private static Vector3 FindLandSpawn(
+            ProceduralWorld.WorldParams p,
+            ProceduralWorld.NoiseGenerator noise,
+            ProceduralWorld.BiomeSelector.Snapshot[] table,
+            Vector3 near,
+            float searchRadius)
+        {
+            const float MinimumHeight = 1.5f;
+
+            for (float radius = 0f; radius <= searchRadius; radius += 16f)
+            {
+                int samples = radius <= 0f ? 1 : 24;
+
+                for (int i = 0; i < samples; i++)
+                {
+                    float angle = i / (float)samples * Mathf.PI * 2f;
+                    float x = near.x + Mathf.Cos(angle) * radius;
+                    float z = near.z + Mathf.Sin(angle) * radius;
+
+                    float height = ProceduralWorld.ChunkMeshBuilder.SampleHeight(p, noise, table, x, z);
+                    if (height < MinimumHeight)
+                    {
+                        continue;
+                    }
+
+                    // Reject slopes, or the player slides the moment control is
+                    // handed over.
+                    float dx = ProceduralWorld.ChunkMeshBuilder.SampleHeight(p, noise, table, x + 2f, z) - height;
+                    float dz = ProceduralWorld.ChunkMeshBuilder.SampleHeight(p, noise, table, x, z + 2f) - height;
+
+                    if (Mathf.Abs(dx) > 2f || Mathf.Abs(dz) > 2f)
+                    {
+                        continue;
+                    }
+
+                    return new Vector3(x, height, z);
+                }
+            }
+
+            Debug.LogWarning(
+                "[Terraverse] Found no dry land within the search radius. Spawning at the origin, " +
+                "which may be underwater -- try a different seed on the WorldManager.");
+
+            return new Vector3(near.x,
+                ProceduralWorld.ChunkMeshBuilder.SampleHeight(p, noise, table, near.x, near.z), near.z);
+        }
+
+        private static void CreatePointOfInterest(
+            ProceduralWorld.WorldParams p,
+            ProceduralWorld.NoiseGenerator noise,
+            ProceduralWorld.BiomeSelector.Snapshot[] table,
+            Vector3 spawn)
         {
             var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             cube.name = "Landmark";
 
-            // On the central plateau, so the ground under it is level -- a slope
-            // here would make the interaction probe's reach vary with approach.
-            // Half a unit up, because the cube's origin is its centre.
-            PlaceOnGround(terrain, cube.transform, 20f, 20f, 0.5f);
+            // Near the spawn but not on top of it, placed by the same height
+            // function the mesh uses so it sits on the surface rather than
+            // hovering or sunk. Flat ground matters here: a slope makes the
+            // interaction probe's reach vary with approach.
+            Vector3 site = FindLandSpawn(p, noise, table, spawn + new Vector3(24f, 0f, 24f), 400f);
+            cube.transform.position = site + Vector3.up * 0.5f;
 
             // RequireComponent adds the SphereCollider, but Reset() only runs
             // when a component is added through the Inspector -- not from code.

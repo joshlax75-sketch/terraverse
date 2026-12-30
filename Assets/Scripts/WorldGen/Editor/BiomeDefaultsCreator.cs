@@ -28,6 +28,54 @@ namespace ProceduralWorld.EditorTools
         [MenuItem("Tools/WorldGen/Create 8 Default Biomes")]
         public static void CreateDefaults()
         {
+            List<BiomeData> created = CreateAll();
+
+            int assigned = AssignToSceneManager(created);
+
+            Debug.Log(
+                $"[WorldGen] Created or updated 8 biomes in {BiomeFolder}. " +
+                (assigned > 0
+                    ? "Assigned them to the WorldManager in the open scene."
+                    : "No WorldManager in the open scene -- drag them onto one yourself."));
+
+            Selection.objects = created.ConvertAll(b => (Object)b).ToArray();
+        }
+
+        /// <summary>Returns the eight biomes, creating them if they are absent.</summary>
+        /// <remarks>
+        /// So that SceneBuilder can assemble a working scene from nothing,
+        /// rather than producing one that silently generates magenta terrain
+        /// because a menu item was never run.
+        /// </remarks>
+        public static BiomeData[] LoadOrCreate()
+        {
+            if (!Directory.Exists(BiomeFolder) ||
+                AssetDatabase.FindAssets("t:BiomeData", new[] { BiomeFolder }).Length == 0)
+            {
+                return CreateAll().ToArray();
+            }
+
+            string[] guids = AssetDatabase.FindAssets("t:BiomeData", new[] { BiomeFolder });
+            var loaded = new List<BiomeData>(guids.Length);
+
+            foreach (string guid in guids)
+            {
+                var asset = AssetDatabase.LoadAssetAtPath<BiomeData>(AssetDatabase.GUIDToAssetPath(guid));
+                if (asset != null)
+                {
+                    loaded.Add(asset);
+                }
+            }
+
+            // By path, so the numbered filenames keep the ocean-to-peaks order.
+            loaded.Sort((a, b) => string.CompareOrdinal(
+                AssetDatabase.GetAssetPath(a), AssetDatabase.GetAssetPath(b)));
+
+            return loaded.ToArray();
+        }
+
+        private static List<BiomeData> CreateAll()
+        {
             Directory.CreateDirectory(BiomeFolder);
 
             var created = new List<BiomeData>
@@ -45,15 +93,7 @@ namespace ProceduralWorld.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            int assigned = AssignToSceneManager(created);
-
-            Debug.Log(
-                $"[WorldGen] Created or updated 8 biomes in {BiomeFolder}. " +
-                (assigned > 0
-                    ? "Assigned them to the WorldManager in the open scene."
-                    : "No WorldManager in the open scene -- drag them onto one yourself."));
-
-            Selection.objects = created.ConvertAll(b => (Object)b).ToArray();
+            return created;
         }
 
         private static BiomeData Build(string fileName, System.Action<BiomeData> configure)

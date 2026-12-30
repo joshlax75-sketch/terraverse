@@ -3,9 +3,12 @@
 Solo open-world action-adventure. **Unity 6, URP, PC only.** Console scope was
 dropped deliberately — don't reintroduce it.
 
-The guiding constraint is **a small, dense area rather than a large empty one**.
-Scope discipline matters more than features here. `docs/ROADMAP.md` has the
-milestone order; prefer finishing a milestone over starting the next one.
+The world is an **infinite streamed procedural world** (`ProceduralWorld`,
+under `Assets/Scripts/WorldGen/`). This replaced the bounded 500m terrain by a
+deliberate decision — don't reintroduce `TerrainBuilder` or a Unity `Terrain`.
+
+Scope discipline still matters. `docs/ROADMAP.md` has the milestone order;
+prefer finishing a milestone over starting the next one.
 
 The developer is new to game development and learning as they go. **Explain
 decisions rather than just making them** — especially Unity-specific ones,
@@ -15,9 +18,16 @@ where the reason is usually non-obvious.
 
 ```
 Assets/Terraverse/Scripts/   Runtime code, namespaced Terraverse.*
-Assets/Terraverse/Editor/    Editor-only tools (separate assembly)
+Assets/Terraverse/Editor/    Editor-only tools
 Assets/Terraverse/Input/     Terraverse.inputactions
+Assets/Scripts/WorldGen/     World generation, namespaced ProceduralWorld.*
 docs/                        SETUP, ARCHITECTURE, ROADMAP, GIT_AND_UNITY
+
+There are no .asmdef files. Everything runtime compiles into Assembly-CSharp
+and both `Editor/` folders into Assembly-CSharp-Editor, which is why
+`SceneBuilder` can reference `ProceduralWorld` types directly. Adding an asmdef
+to one and not the other would break that, since an asmdef assembly cannot
+reference a predefined one.
 ```
 
 Namespaces mirror folders: `Terraverse.Core`, `.Player`, `.World`, `.Save`,
@@ -109,21 +119,46 @@ Claude's.** Don't claim a camera or control change is verified from a compile.
 - **Save IDs are permanent.** `PointOfInterest.pointOfInterestId` and anything
   else written to the save file must never change once a save exists.
 - Bump `SaveData.CurrentVersion` whenever the save shape changes incompatibly.
-- **`TerrainData.heightmapResolution` must be set before `size`.** Setting the
-  resolution reallocates the heightmap and resets the size; the other order
-  silently loses it.
-- **A terrain's origin is its corner, not its centre.** `TerrainBuilder` offsets
-  by half the world size so that (0,0,0) is the middle of the map.
-- **Rebuilding the scene must not regenerate the terrain.** `SceneBuilder`
-  reuses the existing terrain asset and only generates when there is none;
-  **Terraverse > Rebuild Terrain Asset** is the explicit regenerate, and it
-  discards hand sculpting. Overwrite that asset in place rather than replacing
-  it — a new asset means a new GUID, which breaks the scene reference exactly
-  like a missing `.meta`.
-- **The terrain noise is deliberately not `Mathf.PerlinNoise`.** That is a native
-  binding with no guarantee of staying identical across editor versions, which
-  would make a "reproducible" generator produce a different world. `TerrainBuilder`
-  carries its own ~30-line value noise instead.
+## World generation (`ProceduralWorld`)
+
+- **Nothing from `UnityEngine` may touch a worker thread.** Mesh building runs
+  on `Task.Run`. Biome `ScriptableObject`s are flattened into
+  `BiomeSelector.Snapshot` structs on the main thread first — even reading a
+  field of a Unity object off-thread is unreliable, and `== null` on one is an
+  overloaded operator that calls into the engine. This is the easiest rule here
+  to break by accident and the worst to debug.
+- **Mesh uploads are bounded per frame** (`maxUploadsPerFrame`). `Mesh.vertices`
+  is a main-thread native upload; twenty in one frame undoes the whole point of
+  building them off-thread.
+- **Raw fBm clusters hard around 0.5** — measured sd ≈ 0.05, never outside
+  0.34–0.67, because it is normalised by the sum of octave amplitudes, a maximum
+  gradient noise never reaches. Every field is widened through
+  `NoiseGenerator.Expand`. Without it, any biome asking for a value past 0.70 or
+  below 0.30 never appears, and nothing says so.
+- **The island mask is a threshold, not a ridge.** `1-|2c-1|` peaks at c=0.5,
+  the most common value, so a ridged mask sits near 1 everywhere and carves no
+  ocean at all (92% land, measured). It is a smoothstepped threshold on the
+  warped low-frequency field.
+- **Flat shading needs unshared vertices.** Six per quad, then
+  `RecalculateNormals`. Sharing vertices and hoping for facets cannot work — a
+  shared vertex has one averaged normal. `resolution` is capped at 96 so
+  96×96×6 stays under the 65535 limit of a 16-bit index buffer.
+- **Emission rides in UV0.x**, per vertex, so one mesh holds both dull basalt
+  and glowing lava without submeshes or a second draw call. Values above 1 are
+  deliberate: that is what Bloom finds.
+- **Chunks under the player are primed synchronously on Start.** Streaming is
+  async, so without it the player spends the first second falling through an
+  empty world.
+- **Scatter is hashed, never `UnityEngine.Random`.** Random carries global
+  state, so what it returns depends on what else called it first — meaning chunk
+  load order would change where the trees are. Walk away, come back, and the
+  forest has moved.
+- **Not `Mathf.PerlinNoise`.** It is a native binding with no guarantee of
+  staying identical across editor versions, which would make a seed produce a
+  different world after an upgrade. `NoiseGenerator` carries its own gradient
+  noise.
+- **Reseeding is free; the world is never saved.** Nothing world-shaped goes
+  into the scene file. Clear generated chunks before saving a scene.
 
 ## UI
 
